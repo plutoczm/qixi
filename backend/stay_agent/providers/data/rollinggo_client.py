@@ -190,7 +190,14 @@ class RollingGoClient:
         ):
             raise RollingGoError("INVALID_CONFIGURATION")
         self._allowed_tools = READ_ONLY_TOOLS if allowed_tools is None else allowed_tools
-        self._transport = transport or _https_transport
+        # S12.43 / BE06: every *default* transport entry must reserve durable
+        # quota before the socket opens.  Putting the guard here — not at each
+        # caller — is the one position no ordinary call site can forget, so the
+        # recall service, the probe script, the live collector and the evaluation
+        # harness all share the same ledger.  An explicit ``transport`` still
+        # wins, so a caller that already wraps (``service.py``) or owns a
+        # separate per-source gate (the Tuniu client) is never double-counted.
+        self._transport = transport or quota_transport("rollinggo")
         self._deadline: float | None = None
         self._request_count = 0
         self._next_id = 1
@@ -502,3 +509,25 @@ class RollingGoClient:
         if "isError" in result and type(result["isError"]) is not bool:
             raise RollingGoError("INVALID_RESPONSE")
         return result
+
+
+def quota_transport(source: str, transport: Transport | None = None) -> Transport:
+    """Wrap a real transport so every HTTP attempt first reserves durable quota.
+
+    The reservation happens exactly once per transport entry (before the socket
+    is opened), so initialisation, paging, retries and failed sends are all
+    counted.  A missing/locked ledger fails closed as ``REQUEST_LIMIT``.
+    """
+
+    inner = transport or _https_transport
+
+    def send(body: bytes, headers: dict[str, str], timeout: float) -> TransportResponse:
+        from .request_quota import QuotaExhausted, reserve_http
+
+        try:
+            reserve_http(source)
+        except QuotaExhausted as error:
+            raise RollingGoError(error.code) from None
+        return inner(body, headers, timeout)
+
+    return send

@@ -36,13 +36,8 @@ export default function BudgetStudio({
  const cnyValue=cnyFen!==null?cnyFen/100:null;
  return <section className="budget-studio" aria-label="住宿预算参考">
    <div className="budget-studio-main">
-     <div className="budget-intro">
-       <span className="budget-eyebrow">可选偏好</span>
-       <h3>每房每晚预算</h3>
-       <p>输入你的心理价位，按每间房、每一晚计算。</p>
-     </div>
      <div className="budget-entry-col">
-       <label htmlFor="budget">每晚预算参考 <span>每房</span></label>
+       <label htmlFor="budget">每晚预算参考 <span>每房 · 选填</span></label>
        <div className="budget-entry">
          <select aria-label="预算币种" value={currency} onChange={event=>onCurrencyChange(event.target.value as BudgetCurrency)}>
            {BUDGET_CURRENCIES.map(code=><option value={code} key={code}>{LABELS[code]}</option>)}

@@ -58,6 +58,16 @@ class ConversationStore:
         db.execute(
             "CREATE TABLE IF NOT EXISTS operations (id TEXT PRIMARY KEY, conversation_id TEXT NOT NULL REFERENCES conversations(id) ON DELETE CASCADE, sequence INTEGER NOT NULL, generation INTEGER NOT NULL, base_revision INTEGER NOT NULL, fingerprint TEXT, provider TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL, error_code TEXT, UNIQUE(conversation_id,sequence))"
         )
+        # S12.37: expiry cleanup (``DELETE ... WHERE expires<=?``) and the
+        # per-conversation status sweeps must not full-scan. Additive indexes
+        # keep the logical schema/version unchanged and migration idempotent.
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_conversations_expires ON conversations(expires)"
+        )
+        db.execute(
+            "CREATE INDEX IF NOT EXISTS idx_operations_conversation_status "
+            "ON operations(conversation_id, status)"
+        )
         db.execute("PRAGMA user_version=1")
 
     @contextmanager

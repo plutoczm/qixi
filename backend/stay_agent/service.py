@@ -7,7 +7,11 @@ import threading
 from uuid import uuid4
 
 from stay_agent.providers.data.rollinggo import ConfigurationError, business_data, load_api_key
-from stay_agent.providers.data.rollinggo_client import RollingGoClient, RollingGoError
+from stay_agent.providers.data.rollinggo_client import (
+    RollingGoClient,
+    RollingGoError,
+    quota_transport,
+)
 
 from .contracts import ApiError, BookingGate, Coverage, QuotesResponse, SearchResponse
 from .city_observation import CityObservationRegistry
@@ -40,7 +44,10 @@ class QuoteService:
 
     @staticmethod
     def _client():
-        return RollingGoClient(load_api_key(), timeout=20, total_timeout=60, max_requests=8)
+        return RollingGoClient(
+            load_api_key(), timeout=20, total_timeout=60, max_requests=8,
+            transport=quota_transport("rollinggo"),
+        )
 
     @staticmethod
     def credential_configured():

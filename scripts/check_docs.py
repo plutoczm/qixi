@@ -12,6 +12,11 @@ FILES = {"spec.md", "plan_baseline.md", "plan_runtime.md", "progress.md"}
 STAGES = [f"S{i}" for i in range(1, 13)]
 ROW = re.compile(r"^\| (S\d+) \|", re.M)
 STEP_ROW = re.compile(r"^\| (S\d+\.\d+) \|")
+BACKEND_AC = re.compile(r"^\| (BE\d{2}) \|", re.M)
+BACKEND_NAV_ROW = re.compile(r"^\| (BE\d+) \|", re.M)
+BACKEND_NAV_RANGE = re.compile(r"S12\.(\d+)\s*[–-]\s*S12\.(\d+)")
+BACKEND_AC_LABELS = [f"BE{i:02}" for i in range(1, 11)]
+BACKEND_PHASES = [(f"BE{i + 1}", 31 + 3 * i, 33 + 3 * i) for i in range(6)]
 
 
 def check_plan(content: str, name: str, errors: list[str]) -> None:
@@ -66,52 +71,121 @@ def check_runtime(content: str, criteria: set[str], errors: list[str]) -> list[s
 
 
 def check_progress(content: str, steps: list[str], errors: list[str]) -> None:
+    """Validate only the active BE phase, with a single accepted checkpoint."""
     fields: dict[str, str] = {}
-    for field in ("current_stage", "current_step", "current_status", "last_accepted_step", "historical_through"):
+    for field in (
+        "current_stage", "current_step", "current_status",
+        "current_backend_phase", "last_accepted_step",
+    ):
         values = re.findall(rf"^{field}: (\S+)$", content, re.M)
         if len(values) != 1:
             errors.append(f"progress.md: expected one {field}")
             return
         fields[field] = values[0]
 
+    headings = re.findall(r"^#{1,6} .+$", content, re.M)
+    if headings != [
+        "# 寻栖执行状态", "## 执行位置", "## 当前阶段记录", "## 本阶段逐步验收",
+    ]:
+        errors.append("progress.md: retain only position, current phase and current phase evidence")
+    if re.search(r"^historical_through:", content, re.M) or ROW.search(content):
+        errors.append("progress.md: historical checkpoints and stage tables must be cleared")
+    if re.search(r"^\| BE\d+ \|", content, re.M):
+        errors.append("progress.md: backend phase status tables must not accumulate")
+
     checkpoints = ["null", *steps]
     accepted = fields["last_accepted_step"]
-    historical = fields["historical_through"]
-    if accepted not in checkpoints or historical not in checkpoints:
+    if accepted not in checkpoints or "S12.30" not in checkpoints:
         errors.append("progress.md: step checkpoint is absent from the runtime plan")
         return
     accepted_count = checkpoints.index(accepted)
-    historical_count = checkpoints.index(historical)
-    if historical_count > accepted_count:
-        errors.append("progress.md: historical checkpoint exceeds accepted progress")
+    if accepted_count < checkpoints.index("S12.30"):
+        errors.append("progress.md: completed historical steps must not be reopened")
+        return
 
-    records = []
-    for line in content.splitlines():
-        if STEP_ROW.match(line):
-            cells = [cell.strip() for cell in line.strip("|").split("|")]
-            if len(cells) != 2 or not cells[1]:
-                errors.append("progress.md: accepted step needs verification evidence")
-            records.append(cells[0])
-    if records != steps[historical_count:accepted_count]:
-        errors.append("progress.md: accepted steps must have consecutive verification records")
+    phase_steps = {
+        f"BE{i + 1}": [f"S12.{31 + 3 * i + j}" for j in range(3)]
+        for i in range(6)
+    }
+    backend_steps = [step for group in phase_steps.values() for step in group]
+    if steps[checkpoints.index("S12.30"):] != backend_steps:
+        errors.append("plan_runtime.md: unexpected BE1–BE6 serial step ranges")
+        return
 
     expected = steps[accepted_count] if accepted_count < len(steps) else "null"
     stage = expected.split(".")[0]
+    phase = next((key for key, group in phase_steps.items() if expected in group), "null")
     status = fields["current_status"]
     allowed = {"done"} if expected == "null" else {"ready", "doing", "blocked"}
-    if fields["current_step"] != expected or fields["current_stage"] != stage or status not in allowed:
-        errors.append("progress.md: current position must be the first step after the last accepted one")
+    if (
+        fields["current_step"] != expected
+        or fields["current_stage"] != stage
+        or fields["current_backend_phase"] != phase
+        or status not in allowed
+    ):
+        errors.append("progress.md: current position and BE phase must follow last accepted step")
 
-    rows = [[cell.strip() for cell in line.strip("|").split("|")]
-            for line in content.splitlines() if ROW.match(line)]
-    if [row[0] for row in rows] != STAGES:
-        errors.append("progress.md: expected stage rows S1–S12 in sequence")
+    records = []
+    evidence_section = False
+    for line in content.splitlines():
+        if line == "## 本阶段逐步验收":
+            evidence_section = True
+        if not STEP_ROW.match(line):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if not evidence_section or len(cells) != 2 or not cells[1]:
+            errors.append("progress.md: accepted step needs current-phase verification evidence")
+        records.append(cells[0])
+    expected_records = (
+        steps[steps.index(phase_steps[phase][0]):accepted_count]
+        if phase != "null" else []
+    )
+    if records != expected_records:
+        errors.append("progress.md: only consecutive accepted steps within the current BE phase are allowed")
+
+    if phase == "null":
+        current = content.partition("## 当前阶段记录")[2].partition("## 本阶段逐步验收")[0]
+        if current.strip() not in ("", "- 无。"):
+            errors.append("progress.md: final completion must clear current phase notes")
+
+def check_backend(spec: str, runtime: str, steps: list[str], errors: list[str]) -> None:
+    """Validate BE01–BE10 acceptance rows and the BE1–BE6 navigation map.
+
+    The serial S1–S12 checks stay authoritative; this only adds the backend
+    acceptance index (spec.md) and requires the runtime navigation table to
+    resolve to the same S12.31–S12.48 ranges that govern ``current_backend_phase``.
+    """
+    ac_rows = [line.strip("|").split("|") for line in spec.splitlines() if BACKEND_AC.match(line)]
+    ac_labels = [row[0].strip() for row in ac_rows]
+    if ac_labels != BACKEND_AC_LABELS:
+        errors.append("spec.md: expected BE01–BE10 backend acceptance rows in sequence")
+    else:
+        for row in ac_rows:
+            if len(row) != 2 or not all(cell.strip() for cell in row):
+                errors.append(f"spec.md: incomplete backend acceptance row for {row[0].strip()}")
+
+    nav = [line.strip("|").split("|") for line in runtime.splitlines() if BACKEND_NAV_ROW.match(line)]
+    nav_labels = [row[0].strip() for row in nav]
+    expected_labels = [name for name, _, _ in BACKEND_PHASES]
+    if nav_labels != expected_labels:
+        errors.append("plan_runtime.md: backend navigation must map BE1–BE6 in sequence")
         return
-    active_index = STAGES.index(stage) if stage in STAGES else len(STAGES)
-    for index, row in enumerate(rows):
-        expected_status = "done" if index < active_index else status if index == active_index else "waiting"
-        if len(row) != 3 or row[1] != expected_status or not row[2]:
-            errors.append(f"progress.md: stage status does not match the current step for {row[0]}")
+    step_set = set(steps)
+    for row, (name, start, end) in zip(nav, BACKEND_PHASES):
+        cells = [cell.strip() for cell in row]
+        if len(cells) != 4 or not all(cells):
+            errors.append(f"plan_runtime.md: incomplete backend navigation row for {name}")
+            continue
+        match = BACKEND_NAV_RANGE.search(cells[2])
+        if not match or int(match[1]) != start or int(match[2]) != end:
+            errors.append(f"plan_runtime.md: backend {name} must cover S12.{start}–S12.{end}")
+            continue
+        wanted = {f"S12.{start}", f"S12.{start + 1}", f"S12.{start + 2}"}
+        if not wanted.issubset(step_set):
+            errors.append(f"plan_runtime.md: backend {name} steps are missing from the plan")
+        criteria = set(cells[3].split())
+        if not criteria or not criteria.issubset(set(BACKEND_AC_LABELS)):
+            errors.append(f"plan_runtime.md: backend {name} must reference BE01–BE10 acceptance items")
 
 
 def check() -> tuple[list[str], dict[str, int]]:
@@ -151,6 +225,7 @@ def check() -> tuple[list[str], dict[str, int]]:
     counts["phases"] = len(re.findall(r"^## S\d+ ", runtime, re.M))
     counts["steps"] = len(steps)
     check_progress(docs.get("progress.md", ""), steps, errors)
+    check_backend(spec, runtime, steps, errors)
     return errors, counts
 
 

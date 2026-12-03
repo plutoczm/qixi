@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 import useCinematicMotion from './useCinematicMotion';
 import {health, searchHotels,loadTuniuPage,recallHotels,cancelRecall,continueRecall,parallelSearchHotels,cancelParallelSearch} from './api';
-import {timeText} from './format';
+import {money,timeText} from './format';
 import SearchForm from './SearchForm';
 import {mergeRecallContinuation} from './mergeRecallContinuation';
 import type {RecallOptions} from './SearchForm';
@@ -17,6 +17,9 @@ import stayLandscape from './assets/stay-landscape.svg';
 import OfflineNotice, {DEMO_SOURCE_NAME, isOffline} from './OfflineNotice';
 import CheckpointNotice from './CheckpointNotice';
 import ParallelHotelResults from './ParallelHotelResults';
+import SettingsPanel from './SettingsPanel';
+import WindowControls from './WindowControls';
+import DeveloperConsole from './DeveloperConsole';
 import type {ConfirmedDestination} from './HotelTransport';
 import type {CheckpointResume, ConversationState, Health, ParallelSearchResponse, SearchInput, SearchResponse, RecallResponse} from './types';
 
@@ -30,6 +33,8 @@ export default function App() {
   const [failedAttempt,setFailedAttempt]=useState<{input:SearchInput;options?:RecallOptions}|null>(null);
   const [configured,setConfigured] = useState<boolean|null>(null);
   const [healthData,setHealthData] = useState<Health|null>(null);
+  const [settingsOpen,setSettingsOpen] = useState(false);
+  const [devConsoleOpen,setDevConsoleOpen] = useState(false);
   const [providerName,setProviderName] = useState<'道旅'|'途牛'|'广州测试夹具'>('道旅');
   const [resumeConversation,setResumeConversation]=useState<ConversationState|null>(null);
   const offline=isOffline(healthData);
@@ -72,10 +77,7 @@ export default function App() {
     active.current?.abort();const controller=new AbortController();active.current=controller;
     const current=++sequence.current;setLoading(true);setResult(null);setError('');setFailedAttempt(null);
     const resultsPanel=document.getElementById('results-panel');
-    if(resultsPanel && typeof resultsPanel.scrollIntoView==='function'){
-      const reduceMotion=typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      resultsPanel.scrollIntoView({behavior:reduceMotion?'auto':'smooth',block:'start'});
-    }
+    resultsPanel?.scrollIntoView?.({block:'start'});
     const timeout=window.setTimeout(()=>{controller.abort();if(operation)void cancelRecall(operation).catch(()=>{});if(parallelId&&parallelOperation.current===parallelId)stopParallel();},healthData||options?65000:73000);
     try {
       if(!options){
@@ -162,8 +164,8 @@ export default function App() {
     sequence.current++;active.current?.abort();setLoading(false);setContinuing(false);setResult(null);setError('');setFailedAttempt(null);setPreset({...input});
     const drawer=document.getElementById('assistant-panel') as HTMLDetailsElement|null;
     if(drawer)drawer.open=false;
-    const form=document.getElementById('query-panel');
-    if(form&&typeof form.scrollIntoView==='function')form.scrollIntoView({behavior:'smooth',block:'start'});
+    document.getElementById('place')?.focus({preventScroll:true});
+    document.getElementById('query-panel')?.scrollIntoView?.({block:'start'});
   }
   function applyCheckpoint(data:CheckpointResume) {
     if(data.status!=='ready')return;
@@ -181,32 +183,30 @@ export default function App() {
   const mapSearch=batch?.sources.find(source=>source.id==='rollinggo'&&source.search?.hotels.length)?.search
     ??batch?.sources.find(source=>source.search?.hotels.length)?.search;
   const shell=useRef<HTMLDivElement>(null);
-  useCinematicMotion(shell);
-  return <div className="app-shell" ref={shell}>
+  useCinematicMotion(shell,batch?.operation_id??result?.request_id);
+  return <div className="app-root">
     <header className="site-header">
       <a className="brand" href="/" aria-label="寻栖 首页"><span className="brand-mark" aria-hidden="true">栖</span><span>寻栖<small>住得舒心，走得从容</small></span></a>
-      <nav className="top-nav" aria-label="主导航"><a href="#query-panel">找酒店</a><a href="#results-panel">住宿选择</a><a href="#travel-guide">出行帮助</a></nav>
-      <a className="nav-cta" href="#query-panel">开始搜索 <span aria-hidden="true">↗</span></a>
+      <div className="header-actions">
+        <button className="settings-trigger" type="button" onClick={()=>setSettingsOpen(true)} aria-label="打开设置"><span className="settings-gear" aria-hidden="true">⚙</span><span>设置</span></button>
+        <WindowControls/>
+      </div>
     </header>
+    <div className="app-shell" ref={shell}>
     <OfflineNotice health={healthData}/>
     {offline&&<CheckpointNotice offline={offline} onResume={applyCheckpoint}/>}
     <section className="hero consumer-hero" aria-label="寻栖住宿搜索">
       <div className="hero-layout">
         <div className="hero-copy">
-          <span className="hero-kicker"><span className="hero-kicker-dot" aria-hidden="true"/> 旅途中的每一晚，都值得认真挑选</span>
-          <h1>找到好住处，<br/><em>旅途更自在。</em></h1>
-          <p>{offline?'体验从查找酒店到比较房型、规划返程的完整流程。这里的价格与住宿为演示内容。':'从中国大陆的城市、地标或具体门店出发，按预算找住宿，再核对附近距离与真实房型信息。'}</p>
+          <h1>找酒店，<em>也看返程</em></h1>
+          <p>{offline?'用广州演示数据体验查房价、比较房型和核对返程。':'按目的地、日期和预算比较酒店，再核对房型与返程。'}</p>
           <div className="hero-actions">
             <a href="#query-panel" className="hero-primary">开始搜索 <span aria-hidden="true">↗</span></a>
             <a href="#assistant-panel" className="hero-secondary" onClick={()=>{const panel=document.getElementById('assistant-panel') as HTMLDetailsElement|null;if(panel)panel.open=true;}}>让 AI 帮我填 <span aria-hidden="true">↓</span></a>
           </div>
-          <div className="hero-benefits"><span>查找酒店</span><span>比较房型</span><span>规划返程</span></div>
         </div>
         <div className="hero-scene" aria-hidden="true">
-          <span className="scene-index">YOUR NEXT STAY <span>✦</span></span>
           <div className="scene-picture" data-scene-depth="far"><img src={stayLandscape} alt=""/></div><div className="scene-atmosphere" data-scene-depth="near"/><div className="scene-map-lines"/>
-          <div className="scene-note"><span>FEEL AT HOME</span><strong>下一站，<br/>住得刚刚好。</strong></div>
-          <div className="scene-seal"><span>栖</span><small>FIND YOUR<br/>PLACE</small></div>
         </div>
       </div>
     </section>
@@ -225,11 +225,17 @@ export default function App() {
         <div data-scroll-reveal><span className="value-icon" aria-hidden="true">↗</span><div><strong>提前规划返程</strong><p>需要时再查看步行路线与当前车费参考</p></div></div>
       </div>
       <section className="results" id="results-panel" aria-label="住宿搜索结果">
-      <div className="results-heading" data-reveal><div><span className="section-kicker">HOTELS & STAYS</span><h2>{result||batch?'看看这次找到的住宿':'为你的下一站，挑一间好住处'}</h2>{(result||batch)&&<a href="#query-panel" className="edit-search-link">修改搜索</a>}</div>{result&&<span className="source-label">价格来源：{offline?DEMO_SOURCE_NAME:result.source.name}</span>}</div>
+      <div className="results-heading" data-reveal data-results-arrival><div><span className="section-kicker">HOTELS & STAYS</span><h2>{result||batch?'看看这次找到的住宿':'为你的下一站，挑一间好住处'}</h2>{(result||batch)&&<a href="#place" className="edit-search-link">修改搜索</a>}</div>{result&&<span className="source-label">价格来源：{offline?DEMO_SOURCE_NAME:result.source.name}</span>}</div>
       {multi&&<RecallCoverage data={multi} selected={branch} onSelect={setBranch} onContinue={()=>void continueSearch()} loading={loading}/>}
       {multi&&multi.hotels.length>0&&!continuing&&<BranchWalkPanel key={multi.request_id+':'+multi.revision} data={multi}/>}
-      {loading&&<button type="button" className="button outline stop-search" onClick={stopSearch}>停止查询</button>}
-      {loading && <div className="state-message loading-state" role="status"><span className="spinner large"/><h3>{continuing?'正在查找更多酒店':offline?'正在读取演示住宿':'正在为你查找酒店'}</h3><p>请稍候，找到后就可以查看房型和价格。</p></div>}
+      {loading&&<div className="search-progress">
+        <div className="search-progress-status" role="status">
+          <span className="spinner" aria-hidden="true"/>
+          <div><h3>{continuing?'正在查找更多酒店':offline?'正在读取演示住宿':'正在为你查找酒店'}</h3>
+            <p>找到后即可查看房型与参考价。</p></div>
+        </div>
+        <button type="button" className="button outline stop-search" onClick={stopSearch}>停止查询</button>
+      </div>}
       {loading && !result && !continuing && <HotelSearchSkeleton/>}
       {error && <div className="state-message error-state" role="alert"><span className="state-icon">!</span><h3>抱歉，这次搜索没有完成</h3><p>{error}</p><p className="quiet">你填写的搜索条件仍在，可以检查后再次尝试。</p>
         {failedAttempt && !loading && !result && <div className="manual-retry">
@@ -239,11 +245,16 @@ export default function App() {
       </div>}
       {!result && !batch && !loading && !error && <div className="welcome-state" data-scroll-reveal><div className="welcome-symbol" aria-hidden="true"><span>⌂</span></div><h3>从这里开始，找到喜欢的酒店</h3><p>在上方填好目的地、入住日期和人数，点击“查询房价”，这里就会出现可供比较的住宿。</p><div className="welcome-points"><span>查看酒店</span><span>比较价格</span><span>了解返程</span></div></div>}
       {batch&&<div key={batch.operation_id}>
-        <div className="condition-summary"><strong>{batch.context.place}</strong><span>{batch.context.check_in} — {batch.context.check_out}</span><span>每房 {batch.context.adults} 成人 · {batch.context.rooms} 间房</span></div>
-        <NearbyExplorer requestId={mapSearch?.request_id??null} context={batch.context} hotels={mapSearch?.hotels??[]} offline={false} parallel
-          onSearchDestination={point=>setBatchDestination(point?{operationId:batch.operation_id,point}:null)}/>
-        <ParallelHotelResults batch={batch}
-          destination={batchDestination?.operationId===batch.operation_id?batchDestination.point:null}/>
+        <div className="condition-summary">
+          <strong>{batch.context.place}</strong>
+          <span>{batch.context.check_in} — {batch.context.check_out}</span>
+          <span>每房 {batch.context.adults} 成人{batch.context.children_ages.length>0?`、${batch.context.children_ages.length} 儿童`:''} · {batch.context.rooms} 间房</span>
+          <span>{batch.context.budget_fen===null?'不限预算':`预算 ¥${money(batch.context.budget_fen)} / 房 / 晚`}</span>
+        </div>
+        <ParallelHotelResults batch={batch} destination={batchDestination?.operationId===batch.operation_id?batchDestination.point:null}
+          destinationTools={<NearbyExplorer requestId={mapSearch?.request_id??null} context={batch.context}
+            hotels={mapSearch?.hotels??[]} offline={false} parallel
+            onSearchDestination={point=>setBatchDestination(point?{operationId:batch.operation_id,point}:null)}/>}/>
       </div>}
       {result && <>
         {offline && <p className="test-banner">广州测试夹具 · 非实时查源 · 不可订</p>}
@@ -270,5 +281,8 @@ export default function App() {
       <div className="footer-lead"><strong className="footer-brand">寻栖</strong><span>找到适合的住处，安心享受旅途。</span></div>
       <details className="footer-disclosure"><summary>价格与预订说明</summary><p>平台展示价格会随日期与房型变化。查询结果用于比较参考，实际房量、取消政策和最终费用以供应商核实结果为准。寻栖不代为下单。</p></details>
     </footer>
+    </div>
+    <SettingsPanel open={settingsOpen} onClose={()=>setSettingsOpen(false)} onOpenConsole={()=>{setSettingsOpen(false);setDevConsoleOpen(true);}}/>
+    <DeveloperConsole open={devConsoleOpen} onClose={()=>setDevConsoleOpen(false)}/>
   </div>;
 }

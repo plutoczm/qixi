@@ -14,9 +14,13 @@ export default function useHotelListMotion(scope: RefObject<HTMLDivElement | nul
     if (cards.length===0) return;
     const triggers = ScrollTrigger.batch(cards, {
       start: 'top 94%', once: true, interval: .07, batchMax: 3,
-      onEnter: contextSafe!(group => gsap.fromTo(group, {autoAlpha: 0, y: 27},
-        {autoAlpha: 1, y: 0, duration: .63, stagger: .075, ease: 'power3.out',
-          clearProps: 'transform,opacity,visibility'})),
+      onEnter: contextSafe!(group => {
+        if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+        gsap.fromTo(group, {opacity: .85, y: 8}, {
+          opacity: 1, y: 0, duration: .24, stagger: .035, ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        });
+      }),
     });
     return () => triggers.forEach(trigger => trigger.kill());
   }, {scope, dependencies: [signature], revertOnUpdate: true});

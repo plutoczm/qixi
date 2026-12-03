@@ -56,6 +56,17 @@ def main() -> int:
     # uvicorn.Config does not accept CLI-only app_dir; add the local source
     # directory to sys.path before asking Uvicorn to import the app.
     sys.path.insert(0, str(ROOT / "backend"))
+    # S12.42: claim single-instance ownership of this runtime BEFORE importing the
+    # app, so AppContext.lifespan's conversation.recover() never runs while a
+    # competing process is writing the same SQLite files.
+    from stay_agent.single_instance import SingleInstanceError, ensure_single_instance
+
+    runtime_root = Path(os.environ.get("XUNQI_RUNTIME_DIR") or (ROOT / "runtime"))
+    try:
+        instance_guard = ensure_single_instance(runtime_root)
+    except SingleInstanceError:
+        print("INSTANCE_ALREADY_RUNNING", flush=True)
+        return 3
     import uvicorn
 
     cfg = uvicorn.Config(
@@ -83,6 +94,7 @@ def main() -> int:
         watcher.join(timeout=1.0)
         if marker.exists():
             marker.unlink(missing_ok=True)
+        instance_guard.release()
     return 0
 
 

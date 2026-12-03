@@ -142,23 +142,21 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
   const visibleNights=checkIn&&checkOut
     ?Math.round((Date.parse(checkOut+'T00:00:00Z')-Date.parse(checkIn+'T00:00:00Z'))/86400000):0;
   return <form className="search-form" onSubmit={submit} aria-label="住宿查询条件">
-    <div className="form-heading"><div><span className="section-kicker">寻找住宿</span><h2>下一站，住哪里？</h2></div><p>填写这次行程的信息，查看酒店与房型参考价格。</p></div>
+    <div className="form-heading"><h2>查找住宿</h2><p className="search-region">中国大陆</p></div>
     <div className="search-core-grid">
       <div className="search-place-field">
         <label htmlFor="place">希望住在哪个地方附近？</label>
         <input id="place" value={place} onChange={e=>setPlace(e.target.value)} maxLength={120} required autoComplete="off" placeholder="例如：杭州、上海迪士尼、北京南站、海底捞某分店"/>
-        <div className="place-meta-grid">
-          <div className="mainland-scope"><span className="scope-title">服务范围</span>
-            <strong>中国大陆</strong><small>仅国内目的地 · 无需填写国家</small></div>
-          <div><label htmlFor="place-type">地点类别</label>
-            <select id="place-type" aria-label="地点类型" value={placeType} onChange={e=>setPlaceType(e.target.value as PlaceType)}>
-              <option value="城市">城市</option><option value="区/县">区 / 县</option><option value="景点">景点 / 地标</option>
-              <option value="详细地址">具体地点 / 门店 / 地址</option><option value="地铁站">地铁站</option>
-              <option value="火车站">火车站</option><option value="机场">机场</option><option value="酒店">指定酒店</option>
-            </select></div>
-        </div>
-        <p className="place-hint">{offline?'离线演示数据只覆盖广州，其他城市不代表真实查询。':sourceName==='途牛'?'当前途牛只接通中国大陆城市；景点或具体门店请使用其他已接入的国内来源及地图核实。':'支持中国大陆城市、景点、商圈、车站及具体门店；酒店是否真正靠近目的地仍须地图核实。'}</p>
       </div>
+      <div className="search-place-type-field">
+        <label htmlFor="place-type">地点类别</label>
+        <select id="place-type" aria-label="地点类型" value={placeType} onChange={e=>setPlaceType(e.target.value as PlaceType)}>
+          <option value="城市">城市</option><option value="区/县">区 / 县</option><option value="景点">景点 / 地标</option>
+          <option value="详细地址">具体地点 / 门店 / 地址</option><option value="地铁站">地铁站</option>
+          <option value="火车站">火车站</option><option value="机场">机场</option><option value="酒店">指定酒店</option>
+        </select>
+      </div>
+      {(offline||sourceName==='途牛')&&<p className="place-hint">{offline?'离线演示数据只覆盖广州。':'途牛当前仅支持中国大陆城市。景点和具体门店可用其他来源与地图核实。'}</p>}
       <div className="search-date-field"><div className="field-pair">
         <div><label htmlFor="check-in">入住日期</label><input id="check-in" type="date" value={checkIn} min={chinaDate()} required onChange={e=>{setCheckIn(e.target.value);if(e.target.value && e.target.value>=checkOut)setCheckOut(addDays(e.target.value,1));}}/></div>
         <div><label htmlFor="check-out">退房日期</label><input id="check-out" type="date" value={checkOut} min={checkIn?addDays(checkIn,1):chinaDate(1)} max={checkIn?addDays(checkIn,28):undefined} required onChange={e=>setCheckOut(e.target.value)}/></div>
@@ -174,16 +172,6 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
         </select>
       </div>
     </div>
-    <section className="journey-stops" aria-label="途经点设置">
-      <div className="journey-stops-heading"><div><strong>途中还会去哪里？</strong><small>可选，最多 5 个途经点</small></div>
-        <button type="button" disabled={loading||waypoints.length>=5} onClick={()=>setWaypoints(old=>[...old,''])}>+ 添加途经点</button></div>
-      {waypoints.map((stop,index)=><div className="journey-stop" key={index}>
-        <label htmlFor={'waypoint-'+index}>途经点 {index+1}</label>
-        <input id={'waypoint-'+index} value={stop} maxLength={120} disabled={loading} placeholder="如：苏州北站、机场、途中景点" onChange={event=>setWaypoints(old=>old.map((item,i)=>i===index?event.target.value:item))}/>
-        <button type="button" aria-label={'移除途经点 '+(index+1)} disabled={loading} onClick={()=>setWaypoints(old=>old.filter((_,i)=>i!==index))}>移除</button>
-      </div>)}
-      <p className="field-note">酒店只围绕上方指定的住宿目的地查找；途经点随搜索条件保存，但不会悄悄改变酒店搜索范围，也不代表路线已核实。</p>
-    </section>
     {ages.length>0&&<div className="age-fields">{ages.map((age,index)=><div key={index}><label htmlFor={'age-'+index}>儿童{index+1}年龄</label><input id={'age-'+index} type="number" min="0" max="17" required value={age} onChange={e=>setAges(old=>old.map((item,i)=>i===index?e.target.value:item))}/></div>)}</div>}
     <BudgetStudio value={budget} currency={budgetCurrency} rates={fxRates}
       fxOpen={fxOpen} fxStatus={fxStatus} rooms={rooms} nights={visibleNights} offline={offline}
@@ -205,6 +193,7 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
       {trip.visits.length>1&&<small>途中多个地点只记录意图，不自动假定道路连通或距酒店的距离。</small>}
     </div>}
     <div className="search-options-row">
+      <button className="button primary search-button" type="submit" disabled={loading}>{loading?<><span className="spinner"/>正在查找</>:<>查询房价 <span aria-hidden="true">→</span></>}</button>
       <details className="advanced-options" open={multi||undefined}>
         <summary>更多住宿设置 <span aria-hidden="true">⌄</span></summary>
         <div className="advanced-options-body">
@@ -236,8 +225,17 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
           </div>}
         </div>
       </details>
-      <button className="button primary search-button" type="submit" disabled={loading}>{loading?<><span className="spinner"/>正在查找</>:<>查询房价 <span aria-hidden="true">→</span></>}</button>
     </div>
+    <section className="journey-stops" aria-label="途经点设置">
+      <div className="journey-stops-heading"><div><strong>途中还会去哪里？</strong><small>可选，最多 5 个途经点</small></div>
+        <button type="button" disabled={loading||waypoints.length>=5} onClick={()=>setWaypoints(old=>[...old,''])}>+ 添加途经点</button></div>
+      {waypoints.map((stop,index)=><div className="journey-stop" key={index}>
+        <label htmlFor={'waypoint-'+index}>途经点 {index+1}</label>
+        <input id={'waypoint-'+index} value={stop} maxLength={120} disabled={loading} placeholder="如：苏州北站、机场、途中景点" onChange={event=>setWaypoints(old=>old.map((item,i)=>i===index?event.target.value:item))}/>
+        <button type="button" aria-label={'移除途经点 '+(index+1)} disabled={loading} onClick={()=>setWaypoints(old=>old.filter((_,i)=>i!==index))}>移除</button>
+      </div>)}
+      <p className="field-note">酒店只围绕上方指定的住宿目的地查找；途经点随搜索条件保存，但不会悄悄改变酒店搜索范围，也不代表路线已核实。</p>
+    </section>
     <div className="search-draft-tools" aria-label="搜索条件暂存">
       <button className="save-search-draft" type="button" disabled={loading} onClick={saveDraft}>保存本次条件</button>
       {saved&&<div className="saved-search-draft"><span className="saved-search-summary">已存：{saved.place} · {saved.check_in} 至 {saved.check_out}</span><button type="button" disabled={loading} onClick={restoreDraft}>恢复已保存条件</button><button type="button" disabled={loading} onClick={clearDraft}>清除已保存条件</button></div>}

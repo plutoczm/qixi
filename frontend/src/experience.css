@@ -146,6 +146,7 @@ body {
 
 .workspace { gap: clamp(24px, 2.8vw, 42px); grid-template-columns: minmax(294px, 338px) minmax(0, 1fr); padding-bottom: 45px; }
 #query-panel, #results-panel { scroll-margin-top: 20px; }
+#place { scroll-margin-top: 6rem; }
 .natural-query, .search-form {
   position: relative; overflow: hidden; background: #fffefa; border: 1px solid #d6e3da;
   border-radius: 17px; box-shadow: 0 13px 30px rgba(21, 64, 53, .055);
@@ -198,9 +199,24 @@ body {
 .welcome-state > p { color: #658077; line-height: 1.9; }
 .welcome-points { flex-wrap: wrap; color: #346a5e; font-size: 11px; }
 .welcome-points > span::before { content: "✦"; color: #c28d5e; }
-.loading-state { position: relative; overflow: hidden; }
-.loading-state::after { content: ""; display: block; width: 42%; height: 3px; margin: 20px auto 0; border-radius: 9px; background: linear-gradient(90deg, transparent, #3c8975, transparent); animation: loading-scan 2.2s linear infinite; }
-@keyframes loading-scan { 0% { transform: translateX(-65%); opacity: .5; } 50% { opacity: 1; } 100% { transform: translateX(65%); opacity: .5; } }
+.search-progress {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1rem;
+  padding: .85rem 1rem;
+  margin-block: .75rem;
+  border: 1px solid #CFDBCB;
+  border-radius: 12px;
+  background: #F2F6EE;
+  color: #34563D;
+}
+.search-progress-status { display: flex; align-items: center; gap: .75rem; min-width: 0; }
+.search-progress-status .spinner { flex: none; margin: 0; }
+.search-progress-status h3 { font-size: 1rem; }
+.search-progress-status p { margin-top: .2rem; font-size: .8rem; }
+.search-progress .stop-search { margin: 0; min-height: 44px; }
 .condition-summary { background: #e8f1e9; border-left: 3px solid #2a7865; border-radius: 11px; }
 .capability-stage, .bookability-gate, .discovery-panel, .decision-panel, .candidate-comparison { border-radius: 13px; }
 .hotel-card {
@@ -217,7 +233,56 @@ body {
 .photo-badge { border-radius: 30px; }
 .hotel-body > .hotel-bottom { margin-top: .75rem; }
 .hotel-transport .travel-launch { justify-content: flex-start; flex-wrap: wrap; gap: .25rem .85rem; }
-.travel-launch > .hotel-transport-summary { color: var(--muted); font-size: .75rem; overflow-wrap: anywhere; }
+.travel-launch > .travel-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  min-height: 44px;
+  padding: .45rem .8rem;
+  border: 1px solid #CBDAC7;
+  border-radius: 9px;
+  background: #EFF5EC;
+  color: #34563D;
+}
+.travel-launch > .travel-trigger:is(:hover,[data-state='open']) { background: #E5EFE2; }
+.travel-chevron {
+  width: .45rem;
+  height: .45rem;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(45deg);
+  transition: transform 160ms ease;
+}
+.travel-trigger[data-state='open'] .travel-chevron { transform: translateY(2px) rotate(225deg); }
+.hotel-transport-content[data-state='open'] { animation: transport-enter 200ms ease-out; }
+@keyframes transport-enter {
+  from { opacity: .75; transform: translateY(-4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.hotel-transport-summary {
+  flex: 1 0 100%;
+  min-width: 0;
+  color: var(--muted);
+  font-size: .75rem;
+  overflow-wrap: anywhere;
+}
+.hotel-transport-summary > p { margin: .2rem 0 .45rem; }
+.hotel-transport-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .4rem;
+  margin: 0;
+}
+.hotel-transport-metrics > div {
+  padding: .45rem .6rem;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+}
+.hotel-transport-metrics dd { margin: 0; }
+.hotel-transport-metrics strong,.hotel-transport-metrics small { display: block; }
+.hotel-transport-metrics strong { margin-block: .12rem; color: var(--ink); font-size: .95rem; }
 .transport-identity-review { padding: .85rem 1rem; border-top: 1px solid var(--line); font-size: .8rem; }
 .transport-identity-review summary { cursor: pointer; font-weight: 650; }
 .transport-identity-review > p, .transport-identity-review > div, .transport-identity-review > button { margin-top: .65rem; }
@@ -298,7 +363,8 @@ footer { margin-top: 20px; border-top: 1px solid #c9d9ce; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto !important; }
-  .journey-step.is-active .journey-marker, .loading-state::after { animation: none; }
+  .journey-step.is-active .journey-marker { animation: none; }
+  [data-results-arrival], .recall-hotel-group { opacity: 1 !important; transform: none !important; }
   .hero-primary, .hero-secondary, .hotel-card, .hotel-photo img, .search-button { transform: none !important; transition: none !important; }
 }
 

@@ -265,8 +265,11 @@ def test_business_failure_and_context_mismatch_are_honest(setup):
 def test_health_validation_and_exceptions_never_leak_secrets(setup, caplog):
     client, fake, _ = setup
     health = client.get("/api/health")
-    assert health.json()["features"] == {"maps": True, "fare": True, "llm": True,
-                                         "multi_branch_recall": True}
+    features = health.json()["features"]
+    assert set(features) == {"maps", "fare", "llm", "multi_branch_recall",
+                             "developer_mode", "dev_unlock"}
+    assert features["maps"] and features["fare"] and features["llm"] and features["multi_branch_recall"]
+    assert isinstance(features["developer_mode"], bool) and isinstance(features["dev_unlock"], bool)
     assert not fake.calls
     invalid = client.post("/api/search", json=query(unknown=SECRET))
     assert invalid.status_code == 422

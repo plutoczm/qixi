@@ -14,6 +14,7 @@ from .condition_rules import describe_conditions, merge_conditions
 from .contracts import ApiError, ConversationState, china_today
 from .conversation_store import ConversationError, ConversationStore, StorageUnavailable
 from .generation import GenerationFence
+from .devmode import trace as dev_trace
 from .intent_coverage import require_explicit_intent_coverage
 from .providers.llm.adapters import AdapterError, ModelRouter
 from .model_output import ConditionProposal, parse_proposal, ProposalError
@@ -220,6 +221,16 @@ class ConversationService:
             return self.view(ident)
 
     def run(self, ident, fence, attempt, user_inputs, deadline):
+        dev_trace.start_run(
+            f"conversation:{ident}",
+            conversation_id=ident,
+            operation_id=getattr(attempt, "operation_id", None),
+        )
+        started = time.monotonic()
+        dev_trace.record(
+            "interpret", "enter",
+            inputs=len(user_inputs), provider=getattr(attempt.route, "provider", None),
+        )
         try:
             with self.lock:
                 if attempt.cancelled.is_set() or not self.store.mark(ident, attempt, "running"):
@@ -264,9 +275,11 @@ class ConversationService:
                     )
                     draft = merge_conditions(attempt.base_conditions, proposal, user_inputs=user_inputs)
                     require_explicit_intent_coverage(user_inputs[-1], draft)
+                    dev_trace.record("interpret", "attempt", repair=repair, ok=True)
                     break
                 except ProposalError as error:
                     last_validation_error = error.code
+                    dev_trace.record("interpret", "attempt", repair=repair, ok=False, error=error.code)
                     if repair:
                         raise
             with self.lock:
@@ -282,6 +295,11 @@ class ConversationService:
                     raise AdapterError("STATE_NOT_COMMITTED")
                 if not fence.commit(attempt, draft):
                     self.fences.pop(ident, None)
+                else:
+                    dev_trace.record(
+                        "interpret", "exit", status="committed", repairs=repair,
+                        elapsed_ms=round((time.monotonic() - started) * 1000, 1),
+                    )
         except Exception as error:
             # Only an adapter/probe failure may be reported as a model failure.
             # Local storage errors and unknown exceptions get their own codes so
@@ -322,6 +340,10 @@ class ConversationService:
             }
             if code not in allowed:
                 code = "INTERNAL_ERROR"
+            dev_trace.record(
+                "interpret", "error", code=code,
+                elapsed_ms=round((time.monotonic() - started) * 1000, 1),
+            )
             with self.lock:
                 if not attempt.cancelled.is_set():
                     fence.fail(attempt, timed_out=code == "TIMEOUT")

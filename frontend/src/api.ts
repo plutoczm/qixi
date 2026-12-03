@@ -1,10 +1,10 @@
 import type {Health, QuotesResponse, SearchInput, SearchResponse, SearchPageRequest, TravelPlaceRequest, TravelPlacesResponse, TravelRouteRequest, TravelRouteResponse,ConversationState,InterpretRequest,CancelInterpretRequest} from './types';
 
-async function request<T>(url: string, body?: unknown, signal?: AbortSignal): Promise<T> {
+async function request<T>(url: string, body?: unknown, signal?: AbortSignal, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
   let response: Response;
   try {
     response = await fetch(url, body === undefined ? {signal} : {
-      method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal,
+      method,headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal,
     });
   } catch(reason) {
     // A deliberate stop or timeout is owned by the caller, never converted into network failure.
@@ -97,3 +97,27 @@ export const confirmNearbyIdentity=(input:import('./types').NearbyIdentityConfir
   request<import('./types').NearbyIdentityResponse>('/api/places/identity/confirm',input,signal);
 export const revokeNearbyIdentity=(input:import('./types').NearbyIdentityRevokeRequest,signal:AbortSignal)=>
   request<import('./types').NearbyIdentityResponse>('/api/places/identity/revoke',input,signal);
+
+// Developer-mode settings: mounted in every live build. The tool endpoints
+// answer 404 while the app is in user mode, so the mode switcher itself has to
+// work in both modes.
+export type DevSettings = {open_mode:string;developer:boolean;unlocked:boolean;modes:string[]};
+export const devSettings = () => request<DevSettings>('/api/dev/settings');
+export const setOpenMode = (open_mode:string) => request<{open_mode:string;developer:boolean}>('/api/dev/settings',{open_mode});
+export const devHealth = () => request<{status:string;mode:string;unlocked:boolean;capabilities:Record<string,boolean>}>('/api/dev/health');
+export type DevWorkflowNode = {id:string;label:string;kind:string;description:string};
+export type DevWorkflowEdge = {source:string;target:string;label:string;kind:string};
+export type DevWorkflow = {version:string;entry:string;terminal:string;nodes:DevWorkflowNode[];edges:DevWorkflowEdge[];engine:{name:string;version:string;compiled:boolean;node_count:number;edge_count:number;mermaid:string};problems?:string[]};
+export type DevTraceRun = {run_id:string;label?:string;status?:string;started_at?:number;place_type?:string;event_count?:number;nodes?:string[];finished_at?:string;events?:unknown[];spans?:unknown[];summary?:unknown};
+export type DevMetric = {node:string;calls:number;ok:number;errors:number;degraded:number;avg_ms:number};
+export type DevMetrics = {version:string;workflow_version:string;source:string;cases:number;policy?:Record<string,Record<string,unknown>>;resilience?:DevResilience;node_metrics:DevMetric[];end_to_end:Record<string,number|boolean>;details?:unknown[]};
+export type DevPolicy = {default:Record<string,Record<string,unknown>>;effective:Record<string,Record<string,unknown>>;source:'default'|'file';editable:boolean};
+export type DevPolicyPatch = Partial<Record<'retry'|'idempotency'|'degradation', Record<string, number|boolean>>>;
+export type DevResilience = {policy:Record<string,Record<string,unknown>>;transient:{ok:boolean;attempts:number;retries:number;compensations:number};hard_failure:{ok:boolean;retries:number;compensations:string[]}};
+export const devWorkflow = () => request<DevWorkflow>('/api/dev/workflow');
+export const devTraces = () => request<{runs:DevTraceRun[]}>('/api/dev/traces');
+export const devTrace = (runId:string) => request<DevTraceRun>('/api/dev/traces/'+encodeURIComponent(runId));
+export const devMetrics = () => request<DevMetrics>('/api/dev/metrics');
+export const devPolicy = () => request<DevPolicy>('/api/dev/policy');
+export const saveDevPolicy = (patch: DevPolicyPatch) => request<DevPolicy>('/api/dev/policy', patch, undefined, 'PUT');
+export const resetDevPolicy = () => request<DevPolicy>('/api/dev/policy/reset', {});

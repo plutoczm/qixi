@@ -1,4 +1,4 @@
-import {render,screen,fireEvent,waitFor} from '@testing-library/react';
+import {render,screen,fireEvent,waitFor,within} from '@testing-library/react';
 import {beforeEach,it,expect,vi} from 'vitest';
 import TravelPanel from '../TravelPanel';
 import HotelTransport from '../HotelTransport';
@@ -118,10 +118,14 @@ it('queries a specific destination explicitly and retains the walk on the same c
  expect(routeButton).toBeDisabled();
  fireEvent.change(origin,{target:{value:'r1'}});
  fireEvent.click(routeButton);
- expect(await screen.findByRole('status')).toHaveTextContent('海底捞甲店 → 酒店 · 步行约 11 分钟 · 高德');
+ const summary=await screen.findByRole('status');
+ expect(summary).toHaveTextContent('海底捞甲店 → 酒店');
+ expect(within(summary).getByText('步行')).toBeInTheDocument();
+ expect(within(summary).getByText('约 11 分钟')).toBeInTheDocument();
+ expect(within(summary).getByText('800 米 · 高德')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'收起交通'}));
  expect(screen.queryByLabelText('目的地名称或地址')).not.toBeInTheDocument();
- expect(screen.getByRole('status')).toHaveTextContent('步行约 11 分钟');
+ expect(within(screen.getByRole('status')).getByText('约 11 分钟')).toBeInTheDocument();
 });
 
 it('shows the returned ride estimate without inventing a taxi duration',async()=>{
@@ -136,7 +140,9 @@ it('shows the returned ride estimate without inventing a taxi duration',async()=
  fireEvent.change(await screen.findByLabelText('确认具体目的地'),{target:{value:'r1'}});
  fireEvent.click(screen.getByRole('button',{name:'查询当前车费'}));
  const summary=await screen.findByRole('status');
- expect(summary).toHaveTextContent('快车当前估价 ¥12–18 · 滴滴');
+ expect(within(summary).getByText('快车当前估价')).toBeInTheDocument();
+ expect(within(summary).getByText('¥12–18')).toBeInTheDocument();
+ expect(within(summary).getByText('滴滴')).toBeInTheDocument();
  expect(summary).not.toHaveTextContent('分钟');
 });
 
@@ -161,13 +167,13 @@ it.each([true,false])('pairs drive and fare only for the same selected points (%
  }
  await selectOrigin('r1');
  fireEvent.click(screen.getByRole('button',{name:'查询路线'}));
- expect(await screen.findByRole('status')).toHaveTextContent('驾车约 9 分钟');
+ expect(within(await screen.findByRole('status')).getByText('约 9 分钟')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'滴滴估价'}));
  await selectOrigin(sameOrigin?'r1':'r2');
  fireEvent.click(screen.getByRole('button',{name:'查询当前车费'}));
  const summary=await screen.findByRole('status');
  expect(summary).toHaveTextContent('¥12–18');
- expect(summary.textContent?.includes('驾车约 9 分钟')).toBe(sameOrigin);
+ expect(Boolean(within(summary).queryByText('约 9 分钟'))).toBe(sameOrigin);
 });
 
 it('requires a fresh per-card confirmation before showing differently labelled endpoints together',async()=>{
@@ -191,18 +197,19 @@ it('requires a fresh per-card confirmation before showing differently labelled e
  }
  await locate();
  fireEvent.click(screen.getByRole('button',{name:'查询路线'}));
- expect(await screen.findByRole('status')).toHaveTextContent('驾车约 9 分钟');
+ expect(within(await screen.findByRole('status')).getByText('约 9 分钟')).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'滴滴估价'}));
  await locate();
  fireEvent.click(screen.getByRole('button',{name:'查询当前车费'}));
  const summary=await screen.findByRole('status');
- expect(summary).not.toHaveTextContent('驾车约');
+ expect(within(summary).queryByText('驾车')).not.toBeInTheDocument();
  fireEvent.click(screen.getByText('核对两家来源的地点'));
  expect(screen.getByText(/出发点.*甲地址6楼/)).toBeInTheDocument();
  fireEvent.click(screen.getByRole('button',{name:'确认两端各自是同一地点'}));
- expect(summary).toHaveTextContent('驾车约 9 分钟');
+ expect(within(summary).getByText('约 9 分钟')).toBeInTheDocument();
+ expect(within(summary).getByText('高德 · 不含候车')).toBeInTheDocument();
  expect(summary).toHaveTextContent('¥12–18');
  expect(summary).toHaveTextContent('地点已人工核对');
  fireEvent.click(screen.getByRole('button',{name:'撤销地点核对'}));
- expect(summary).not.toHaveTextContent('驾车约');
+ expect(within(summary).queryByText('驾车')).not.toBeInTheDocument();
 });

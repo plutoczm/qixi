@@ -14,6 +14,7 @@ import threading
 from urllib.parse import urlencode
 
 from stay_agent.providers.data.rollinggo_client import RollingGoClient, RollingGoError, TransportResponse, redact
+from stay_agent.providers.data.request_quota import QuotaExhausted, reserve_http
 
 ROOT = Path(__file__).resolve().parents[4]
 KEY_NAMES = {"amap": "AMAP_API_KEY", "tencent": "TENCENT_MAP_KEY", "didi": "DIDI_MCP_KEY"}
@@ -196,7 +197,8 @@ DEFAULT_PACER = RequestPacer()
 
 class SecureHTTP:
     def __init__(
-        self, provider, key, timeout=15, total_timeout=60, max_requests=24, secret=None, pacer=None
+        self, provider, key, timeout=15, total_timeout=60, max_requests=24, secret=None,
+        pacer=None, quota=None,
     ):
         if provider not in KEY_NAMES:
             raise ProbeError("UNKNOWN_PROVIDER")
@@ -225,6 +227,9 @@ class SecureHTTP:
         self.last_response_metadata = {}
         self.pacer = DEFAULT_PACER if pacer is None else pacer
         self.min_interval = 1.1
+        #: Optional durable per-source quota ledger; ``None`` uses the process
+        #: default (disabled under the offline test isolation env).
+        self.quota = quota
 
     def remaining(self):
         if getattr(self, "cancelled", None) is not None and self.cancelled.is_set():
@@ -242,6 +247,10 @@ class SecureHTTP:
             raise ProbeError("OPERATION_DENIED")
         if self.request_count >= self.max_requests:
             raise ProbeError("REQUEST_LIMIT")
+        try:
+            reserve_http(self.provider, ledger=self.quota)
+        except QuotaExhausted as error:
+            raise ProbeError(error.code) from None
         params = dict(params or {})
         if "key" in params:
             raise ProbeError("CREDENTIAL_OVERRIDE_DENIED")

@@ -12,6 +12,7 @@ from .contracts import DiscoveryCandidate, Model, SearchInput, SearchResponse
 from .flyai_source import parallel_flyai_adapter
 from .multi_source import SAFE_CODES, MultiSourceOrchestrator, MultiSourceRequest, SourceResult, SourceStatus
 from .storage import SessionError
+from .devmode import trace as dev_trace
 
 SOURCE_IDS = ("rollinggo", "tuniu", "flyai")
 QUOTE_BUDGET = 5
@@ -166,6 +167,14 @@ class ParallelSearch:
                 raise SessionError("PARALLEL_SEARCH_ALREADY_STARTED")
             operation.started = True
         query = request.query
+        dev_trace.start_run(
+            f"search:{request.operation_id}",
+            operation_id=request.operation_id,
+        )
+        dev_trace.record(
+            "parallel_recall", "enter",
+            place_type=query.place_type, sources=list(SOURCE_IDS),
+        )
         pending = {source: PendingSession(store) for source in self.services}
         adapters = {source: self._quote_adapter(source, stage) for source, stage in pending.items()}
         adapters["flyai"] = self.flyai if query.place_type == "城市" else (
@@ -180,6 +189,7 @@ class ParallelSearch:
             )
         with self._lock:
             if operation.cancelled.is_set():
+                dev_trace.record("parallel_recall", "exit", status="cancelled")
                 return ParallelSearchResponse(
                     operation_id=request.operation_id, context=query, status="cancelled",
                     sources=[ParallelSourceResult.from_result(SourceResult(
@@ -202,6 +212,16 @@ class ParallelSearch:
                 for source in sources if source.id == "flyai"
                 for hotel in source.candidates
             )
+        for source in sources:
+            dev_trace.record(
+                "parallel_recall", "source",
+                source=source.id, status=source.status,
+                http_used=source.http_used, reason=source.unavailable_reason,
+            )
+        dev_trace.record(
+            "parallel_recall", "exit",
+            status="complete" if all(source.status == "complete" for source in sources) else "partial",
+        )
         return ParallelSearchResponse(
             operation_id=request.operation_id, context=query,
             sources=[ParallelSourceResult.from_result(source) for source in sources],

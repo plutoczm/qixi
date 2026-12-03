@@ -802,7 +802,7 @@ export type PlaceType = SearchInput['place_type'];
 export type Status = SearchResponse['status'];
 export type Health = {
   status:'ok';provider:'rollinggo'|'tuniu';credential_configured:boolean;web_ready:boolean;today_shanghai:string;
-  features:{maps:boolean;fare:boolean;llm:boolean;multi_branch_recall:boolean;parallel_search?:boolean};
+  features:{maps:boolean;fare:boolean;llm:boolean;multi_branch_recall:boolean;parallel_search?:boolean;developer_mode?:boolean;dev_unlock?:boolean};
   data_mode:'offline'|'live';
   dataset:{id:string;label:string;version:string;synthetic:true}|null;
   channels:Record<string,{provider:string;configured:boolean;live_verified:boolean}>;

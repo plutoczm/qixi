@@ -86,6 +86,22 @@ def main():
     except OSError:
         print("This local port is already in use. Choose another --port; no process was stopped.")
         return 2
+    # S12.42: one server owns this runtime. Claim the instance lock in this parent
+    # process (held across the child uvicorn run) so a second launch is refused
+    # before the app is imported and before lifespan recovery touches the DB.
+    sys.path.insert(0, str(ROOT / "backend"))
+    from stay_agent.single_instance import SingleInstanceError, ensure_single_instance
+
+    runtime_root = Path(os.environ.get("XUNQI_RUNTIME_DIR") or (ROOT / "runtime"))
+    try:
+        instance_guard = ensure_single_instance(runtime_root)
+    except SingleInstanceError:
+        print(
+            "Another Xunqi instance already controls this runtime. "
+            "Reuse the running window or stop it first.",
+            flush=True,
+        )
+        return 3
     print(f"Xunqi: http://127.0.0.1:{args.port}", flush=True)
     if args.demo:
         os.environ["XUNQI_DATA_MODE"] = "offline"
@@ -100,22 +116,25 @@ def main():
         f"{os.environ['XUNQI_HOTEL_SOURCE']} (no provider call on startup)",
         flush=True,
     )
-    return subprocess.call(
-        [
-            sys.executable,
-            "-m",
-            "uvicorn",
-            "stay_agent.main:app",
-            "--app-dir",
-            "backend",
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(args.port),
-            "--no-access-log",
-        ],
-        cwd=ROOT,
-    )
+    try:
+        return subprocess.call(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "stay_agent.main:app",
+                "--app-dir",
+                "backend",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(args.port),
+                "--no-access-log",
+            ],
+            cwd=ROOT,
+        )
+    finally:
+        instance_guard.release()
 
 
 if __name__ == "__main__":

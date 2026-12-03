@@ -12,7 +12,13 @@ test.beforeEach(async({page})=>{
  await page.goto('/');
  await page.getByRole('textbox',{name:'希望住在哪个地方附近？'}).fill('广州');
  await page.getByRole('button',{name:'查询房价'}).click();
- await page.getByRole('button',{name:'查交通',exact:true}).click();
+ const trigger=page.getByRole('button',{name:'查交通',exact:true});
+ await expect(trigger).toHaveAttribute('aria-expanded','false');
+ await trigger.press('Enter');
+ const expanded=page.getByRole('button',{name:'收起交通',exact:true});
+ await expect(expanded).toHaveAttribute('aria-expanded','true');
+ await expect(expanded).toBeFocused();
+ await expect(page.locator('.hotel-transport-content')).toHaveAttribute('id',await expanded.getAttribute('aria-controls')??'');
  await page.getByLabel('目的地名称或地址').fill('海底捞');
 });
 
@@ -28,9 +34,12 @@ test('strict identity and explicit restaurant preserve route direction on deskto
  await page.getByLabel('确认具体目的地').selectOption('r2');
  await page.getByRole('button',{name:'查询路线'}).click();
  await expect(page.getByText('来源预计601秒',{exact:false})).toBeVisible();
- await expect(page.locator('.hotel-transport-summary')).toContainText('海底捞乙店 → 酒店 · 步行约 11 分钟 · 高德');
+ const summary=page.locator('.hotel-transport-summary');
+ await expect(summary).toContainText('海底捞乙店 → 酒店');
+ await expect(summary.getByText('步行',{exact:true})).toBeVisible();
+ await expect(summary.getByText('800 米 · 高德')).toBeVisible();
  await page.getByRole('button',{name:'收起交通'}).click();
- await expect(page.locator('.hotel-transport-summary')).toContainText('步行约 11 分钟');
+ await expect(summary.getByText('约 11 分钟')).toBeVisible();
  await page.getByRole('button',{name:'查交通',exact:true}).click();
  await page.getByLabel('目的地名称或地址').fill('海底捞');
  await page.getByRole('button',{name:'检索地点',exact:true}).click();
@@ -42,6 +51,9 @@ test('strict identity and explicit restaurant preserve route direction on deskto
 
 test('uncertain identity requires explicit confirmation; mobile current fare stays a reference',async({page})=>{
  await page.setViewportSize({width:390,height:844});
+ await page.emulateMedia({reducedMotion:'reduce'});
+ await expect(page.locator('html')).toHaveCSS('scroll-behavior','auto');
+ await expect(page.locator('.hotel-transport-content')).toHaveCSS('animation-name','none');
  await page.route('**/travel/places',r=>r.fulfill({json:placesFixture('didi',false)}));
  await page.route('**/travel/route',r=>{expect(r.request().postDataJSON().confirm_hotel).toBe(true);return r.fulfill({json:{...routeFixture('didi'),hotel_match_basis:'user_confirmed'}});});
  await page.getByRole('button',{name:'滴滴估价',exact:true}).click();

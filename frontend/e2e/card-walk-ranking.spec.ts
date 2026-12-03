@@ -71,6 +71,14 @@ test('ranks hotels by fresh card routes from the confirmed search destination',a
   const links=shortlist.getByRole('link');
   await expect(links).toHaveText(hotelNames);
 
+  const statusLink=page.getByRole('list',{name:'来源查询状态'}).getByRole('link',{name:/途牛/});
+  const sourceSection=page.getByRole('region',{name:'途牛搜索结果'});
+  const requestsBeforeJump=businessRequests;
+  await expect(statusLink).toHaveAttribute('href','#parallel-source-'+operationId+'-tuniu');
+  await statusLink.press('Enter');
+  await expect(sourceSection).toBeFocused();
+  expect(businessRequests).toBe(requestsBeforeJump);
+
   async function confirmDestination(){
     await page.getByLabel('所在城市',{exact:true}).fill('广州市');
     await page.getByRole('button',{name:/搜索具体地点/}).click();
@@ -137,4 +145,6 @@ test('ranks hotels by fresh card routes from the confirmed search destination',a
   await confirmDestination();
   await expect(shortlist.getByText(/已核实步行/)).toHaveCount(0);
   expect(routeCalls).toBe(5);
+  await page.getByRole('link',{name:'修改搜索'}).press('Enter');
+  await expect(page.getByRole('textbox',{name:'希望住在哪个地方附近？'})).toBeFocused();
 });

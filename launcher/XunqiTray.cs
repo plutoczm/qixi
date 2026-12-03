@@ -3,6 +3,7 @@
 using System;
 using System.Diagnostics;
 using System.Drawing;
+using System.Drawing.Drawing2D;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -148,15 +149,24 @@ namespace XunqiLauncher
             logfile.AutoFlush = true;
             Log("Tray started. Root=" + root);
 
-            ContextMenuStrip menu = new ContextMenuStrip();
+            ContextMenuStrip menu = new RoundedContextMenu();
+            menu.Renderer = new WarmMenuRenderer();
+            menu.ShowImageMargin = false;
+            menu.Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Regular);
+            menu.BackColor = Color.FromArgb(255, 250, 244);
+            menu.Padding = new Padding(6, 8, 6, 8);
             ToolStripMenuItem openItem = new ToolStripMenuItem("打开寻栖");
-            openItem.Font = new Font(openItem.Font, FontStyle.Bold);
+            openItem.Font = new Font("Microsoft YaHei UI", 9.5f, FontStyle.Bold);
+            openItem.Padding = new Padding(8, 5, 8, 5);
             openItem.Click += delegate { OpenApp(); };
-            statusItem = new ToolStripMenuItem("正在启动本地服务…");
-            statusItem.Enabled = false;
+            statusItem = new ToolStripMenuItem("● 正在启动本地服务…");
+            statusItem.ForeColor = Color.FromArgb(150, 120, 90);
+            statusItem.Padding = new Padding(8, 5, 8, 5);
             ToolStripMenuItem logItem = new ToolStripMenuItem("查看启动日志");
+            logItem.Padding = new Padding(8, 5, 8, 5);
             logItem.Click += delegate { OpenLog(); };
             ToolStripMenuItem quitItem = new ToolStripMenuItem("退出寻栖（关闭后台）");
+            quitItem.Padding = new Padding(8, 5, 8, 5);
             quitItem.Click += delegate { ExitThread(); };
             menu.Items.Add(openItem);
             menu.Items.Add(statusItem);
@@ -307,7 +317,8 @@ namespace XunqiLauncher
             {
                 ready = true;
                 tray.Text = "寻栖 · 后台运行中";
-                statusItem.Text = "本地服务运行正常 · 8000";
+                statusItem.Text = "● 本地服务运行正常 · 8000";
+                statusItem.ForeColor = Color.FromArgb(76, 140, 96);
                 Log("Health verified.");
                 if (startup != null)
                 {
@@ -374,31 +385,27 @@ namespace XunqiLauncher
                         return;
                     }
                 }
-                string edge = EdgePath();
-                if (edge != null)
+                string python = @"D:\Anaconda3\envs\xunqi\python.exe";
+                string pythonw = Path.Combine(Path.GetDirectoryName(python), "pythonw.exe");
+                if (!File.Exists(pythonw)) pythonw = python;
+                if (!File.Exists(pythonw))
                 {
-                    Directory.CreateDirectory(edgeProfile);
-                    ProcessStartInfo info = new ProcessStartInfo();
-                    info.FileName = edge;
-                    info.Arguments = "--app=http://127.0.0.1:8000/ --user-data-dir="
-                        + Quoted(edgeProfile)
-                        + " --no-first-run --no-default-browser-check --disable-background-mode"
-                        + " --window-size=1160,850";
-                    info.WorkingDirectory = root;
-                    info.UseShellExecute = false;
-                    browser = Process.Start(info);
-                    Log("Opened dedicated Edge app window.");
+                    Fail("未找到项目 Python 环境。");
+                    return;
                 }
-                else
-                {
-                    Process.Start(new ProcessStartInfo("http://127.0.0.1:8000/")
-                        { UseShellExecute = true });
-                    Log("Opened default browser.");
-                }
+                ProcessStartInfo info = new ProcessStartInfo();
+                info.FileName = pythonw;
+                info.Arguments = "-X utf8 scripts\\app_window.py --url http://127.0.0.1:8000/";
+                info.WorkingDirectory = root;
+                info.UseShellExecute = false;
+                info.CreateNoWindow = true;
+                info.EnvironmentVariables["PYTHONUTF8"] = "1";
+                browser = Process.Start(info);
+                Log("Opened frameless pywebview window.");
             }
             catch (Exception error)
             {
-                Log("Browser error: " + error.Message);
+                Log("Window error: " + error.Message);
                 MessageBox.Show("窗口打开失败，可直接访问 http://127.0.0.1:8000/\n"
                     + error.Message, "寻栖", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
@@ -461,6 +468,87 @@ namespace XunqiLauncher
         }
     }
 
+    internal sealed class WarmColorTable : ProfessionalColorTable
+    {
+        public override Color ToolStripDropDownBackground { get { return Color.FromArgb(255, 250, 244); } }
+        public override Color MenuItemSelected { get { return Color.FromArgb(243, 228, 210); } }
+        public override Color MenuItemSelectedGradientBegin { get { return Color.FromArgb(243, 228, 210); } }
+        public override Color MenuItemSelectedGradientEnd { get { return Color.FromArgb(243, 228, 210); } }
+        public override Color MenuItemBorder { get { return Color.FromArgb(222, 200, 180); } }
+        public override Color SeparatorDark { get { return Color.FromArgb(234, 220, 205); } }
+        public override Color SeparatorLight { get { return Color.FromArgb(255, 250, 244); } }
+        public override Color ImageMarginGradientBegin { get { return Color.FromArgb(255, 250, 244); } }
+        public override Color ImageMarginGradientMiddle { get { return Color.FromArgb(255, 250, 244); } }
+        public override Color ImageMarginGradientEnd { get { return Color.FromArgb(255, 250, 244); } }
+    }
+
+    internal sealed class WarmMenuRenderer : ToolStripProfessionalRenderer
+    {
+        public WarmMenuRenderer() : base(new WarmColorTable()) { RoundedEdges = true; }
+
+        protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e)
+        {
+            if (!e.Item.Selected || !e.Item.Enabled)
+            {
+                base.OnRenderMenuItemBackground(e);
+                return;
+            }
+            Rectangle b = e.Item.ContentRectangle;
+            Rectangle r = new Rectangle(b.X - 4, b.Y - 1, b.Width + 8, b.Height + 2);
+            using (GraphicsPath path = RoundRect(r, 8))
+            using (SolidBrush brush = new SolidBrush(Color.FromArgb(243, 228, 210)))
+            {
+                e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                e.Graphics.FillPath(brush, path);
+            }
+        }
+
+        private static GraphicsPath RoundRect(Rectangle r, int radius)
+        {
+            GraphicsPath path = new GraphicsPath();
+            int d = radius * 2;
+            if (d > r.Width) d = r.Width;
+            if (d > r.Height) d = r.Height;
+            path.AddArc(r.X, r.Y, d, d, 180, 90);
+            path.AddArc(r.Right - d, r.Y, d, d, 270, 90);
+            path.AddArc(r.Right - d, r.Bottom - d, d, d, 0, 90);
+            path.AddArc(r.X, r.Bottom - d, d, d, 90, 90);
+            path.CloseFigure();
+            return path;
+        }
+    }
+
+    /// <summary>ContextMenuStrip with genuinely rounded corners (window region + drop shadow).</summary>
+    internal sealed class RoundedContextMenu : ContextMenuStrip
+    {
+        private const int Radius = 24; // ellipse size -> about a 12px corner radius
+
+        public RoundedContextMenu()
+        {
+            DropShadowEnabled = true;
+        }
+
+        protected override void OnOpened(EventArgs e)
+        {
+            base.OnOpened(e);
+            ApplyRoundedRegion();
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (Visible) ApplyRoundedRegion();
+        }
+
+        private void ApplyRoundedRegion()
+        {
+            if (!IsHandleCreated || Width <= 0 || Height <= 0) return;
+            IntPtr region = Native.CreateRoundRectRgn(0, 0, Width + 1, Height + 1, Radius, Radius);
+            if (Native.SetWindowRgn(Handle, region, true) == 0)
+                Native.DeleteObject(region);
+        }
+    }
+
     internal static class Native
     {
         private const uint JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE = 0x2000;
@@ -505,6 +593,12 @@ namespace XunqiLauncher
         public static extern bool SetForegroundWindow(IntPtr handle);
         [DllImport("user32.dll")]
         public static extern bool ShowWindow(IntPtr handle, int command);
+        [DllImport("gdi32.dll")]
+        public static extern IntPtr CreateRoundRectRgn(int left, int top, int right, int bottom, int width, int height);
+        [DllImport("gdi32.dll")]
+        public static extern bool DeleteObject(IntPtr handle);
+        [DllImport("user32.dll")]
+        public static extern int SetWindowRgn(IntPtr handle, IntPtr region, bool redraw);
 
         public static IntPtr CreateKillOnCloseJob()
         {

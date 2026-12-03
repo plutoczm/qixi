@@ -139,3 +139,30 @@ def test_production_routes_publish_sessions_and_route_each_quote_to_its_source(t
         response = client.post("/api/search/parallel", json=cancelled.model_dump(mode="json"))
         assert response.json()["status"] == "cancelled"
         assert all(item["search"] is None for item in response.json()["sources"])
+
+def test_real_parallel_search_is_recorded_in_dev_traces(tmp_path, monkeypatch):
+    monkeypatch.setenv("XUNQI_OPEN_MODE", "developer")
+    rollinggo, tuniu = (Supplier(source, lambda: None) for source in ("rollinggo", "tuniu"))
+    service = ParallelSearch(rollinggo, tuniu, lambda *_: SourceResult(
+        id="flyai", status="unavailable", unavailable_reason="UNSUPPORTED_PLACE_TYPE"))
+    app = create_app(
+        travel_service=Mock(), service=rollinggo, parallel_service=service,
+        session_store=SessionStore(tmp_path / "search.db"),
+        conversation_service=ConversationService(ConversationStore(tmp_path / "conversations.db")),
+        web_root=tmp_path,
+    )
+    with TestClient(app, base_url="http://127.0.0.1") as client:
+        operation = request()
+        response = client.post("/api/search/parallel", json=operation.model_dump(mode="json"))
+        assert response.status_code == 200, response.text
+        listing = client.get("/api/dev/traces").json()
+        target = f"search:{operation.operation_id}"
+        summary = next((run for run in listing["runs"] if run["run_id"] == target), None)
+        assert summary is not None, listing
+        assert summary["label"] == "并行搜索"
+        assert summary["event_count"] >= 4
+        assert "parallel_recall" in summary["nodes"]
+        detail = client.get("/api/dev/traces/" + target).json()
+        phases = [event["phase"] for event in detail["events"]]
+        assert "enter" in phases and "exit" in phases
+        assert all(event["node"] == "parallel_recall" for event in detail["events"])

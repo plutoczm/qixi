@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {loadTuniuPage} from './api';
 import HotelResults from './HotelResults';
 import HotelTransport,{samePlace} from './HotelTransport';
@@ -23,9 +23,9 @@ const errors:Record<string,string>={
   REQUEST_LIMIT:'本轮请求额度已用完',
 };
 
-export default function ParallelHotelResults({batch,walks={},requireWalk=false,destination=null}:{
+export default function ParallelHotelResults({batch,walks={},requireWalk=false,destination=null,destinationTools}:{
   batch:ParallelSearchResponse;walks?:Readonly<Record<string,WalkEvidence>>;requireWalk?:boolean;
-  destination?:ConfirmedDestination|null;
+  destination?:ConfirmedDestination|null;destinationTools?:ReactNode;
 }){
   const [pages,setPages]=useState<SearchResponse|null>(null);
   const [quotes,setQuotes]=useState<Record<string,QuotesResponse>>({});
@@ -105,6 +105,19 @@ export default function ParallelHotelResults({batch,walks={},requireWalk=false,d
     }
   }
   return <section className="parallel-hotel-results" aria-label="三家住宿来源结果">
+    <ul className="parallel-source-statuses" aria-label="来源查询状态">
+      {sources.map(source=>{
+        const count=source.search?.hotels.length??source.candidates.length;
+        return <li key={source.id} data-source-status={source.status}>
+          <a className="parallel-source-link" href={`#parallel-source-${batch.operation_id}-${source.id}`}>
+            <strong>{labels[source.id]}{source.id==='flyai'&&<small> · 搜索线索</small>}</strong>
+            <span>{states[source.status]} · {count} {source.id==='flyai'?'条线索':'家候选'}</span>
+            {source.unavailable_reason&&<small>{errors[source.unavailable_reason]??'本次未取得可用结果'}</small>}
+            <span className="parallel-source-arrow" aria-hidden="true">↓</span>
+          </a>
+        </li>;
+      })}
+    </ul>
     <div className="state-message parallel-recommendations">
       <h3>寻栖自动推荐</h3>
       <p>{shortlist[0]?.tier==='reference'?'以下是通过本轮条件核对的参考候选。':
@@ -112,15 +125,20 @@ export default function ParallelHotelResults({batch,walks={},requireWalk=false,d
         recommendations.length?'当前筛选下没有可推荐的候选。':'本轮没有可推荐的候选。'}</p>
       {hasConflict&&<p>已发现同店或入住条件冲突的候选已从推荐中排除。</p>}
       {shortlist.length>0&&<ol>{shortlist.map(row=><li key={row.key}>
-        <a href={'#'+parallelHotelAnchor(batch.operation_id,row.key)}>{row.name}</a> · {row.source}
+        <div className="parallel-recommendation-heading">
+          <a href={'#'+parallelHotelAnchor(batch.operation_id,row.key)}>{row.name}</a>
+          <span>{row.source}</span>
+        </div>
         <small>{row.reasons.join(' · ')}</small>
       </li>)}</ol>}
     </div>
+    {destinationTools}
     {sources.map(source=>{
       const search=source.search;
       const count=search?.hotels.length??source.candidates.length;
-      return <section key={source.id} className="parallel-source" aria-label={labels[source.id]+'搜索结果'}>
-        <h3>{labels[source.id]} <small>{states[source.status]}{count>0?' · '+count+' 家':''}</small></h3>
+      return <section key={source.id} id={`parallel-source-${batch.operation_id}-${source.id}`}
+        className="parallel-source" tabIndex={-1} aria-label={labels[source.id]+'搜索结果'}>
+        <h3>{labels[source.id]} <small>{states[source.status]}{count>0?' · '+count+(source.id==='flyai'?' 条线索':' 家候选'):''}</small></h3>
         {source.unavailable_reason&&<p>{errors[source.unavailable_reason]??'本次未取得可用结果'}</p>}
         {count===0&&source.status==='complete'&&<p>本轮没有返回候选。</p>}
         {count===0&&(source.status==='partial'||source.status==='limited')&&<p>已查范围内没有可显示候选。</p>}

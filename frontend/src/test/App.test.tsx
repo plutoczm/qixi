@@ -46,6 +46,11 @@ describe('query browser',()=>{
   publishHealth({status:'ok',provider:'rollinggo',credential_configured:false,web_ready:true,today_shanghai:'2026-11-18',
     features:{maps:true,fare:true,llm:true,multi_branch_recall:true,parallel_search:true},data_mode:'live',dataset:null,channels:{}});
   expect(await screen.findByRole('heading',{name:'寻栖自动推荐'})).toBeInTheDocument();
+  expect(screen.getByText('不限预算',{exact:true})).toBeVisible();
+   const sourceStatus=screen.getByRole('list',{name:'来源查询状态'});
+  expect(sourceStatus).toHaveTextContent('未配置 · 0 家候选');
+  expect(sourceStatus).toHaveTextContent('查询完成 · 1 家候选');
+  expect(sourceStatus).toHaveTextContent('查询完成 · 0 条线索');
   expect(screen.getByRole('region',{name:'道旅搜索结果'})).toHaveTextContent('未配置');
   expect(screen.getByText('住客评分 4.6/5 · 有授权的住客点评')).toBeInTheDocument();
   expect(searchHotels).not.toHaveBeenCalled();
@@ -103,7 +108,7 @@ describe('query browser',()=>{
   fireEvent.change(screen.getByLabelText('希望住在哪个地方附近？'),{target:{value:'广州'}});
   fireEvent.click(screen.getByRole('button',{name:'查询房价'}));
   await screen.findByText('界面测试住宿');
-  expect(screen.getByRole('link',{name:'修改搜索'})).toHaveAttribute('href','#query-panel');
+  expect(screen.getByRole('link',{name:'修改搜索'})).toHaveAttribute('href','#place');
  });
  it('places supplier coverage jargon under optional search details',async()=>{
   vi.mocked(searchHotels).mockResolvedValue(searchFixture());
