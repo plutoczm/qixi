@@ -26,6 +26,8 @@ from typing import Mapping
 from urllib import error as urlerror
 from urllib import request as urlrequest
 
+from .request_quota import QuotaExhausted, reserve_http
+
 # This file lives at <project>/backend/stay_agent/providers/data/, so the
 # project root is five levels up. Using parents[3] silently pointed at
 # ``backend/``, which made both the git-ignored ``.env`` lookup and the vendored
@@ -245,6 +247,12 @@ class FlyAIMCPClient:
                     body, authorization,
                 ),
             })
+        try:
+            reserve_http("flyai")
+        except QuotaExhausted as error:
+            raise FlyAIError(
+                "RATE_LIMITED" if error.code == "RATE_LIMITED" else "REQUEST_LIMIT"
+            ) from None
         self.requests += 1
         response = self.transport(self.endpoint, headers, body.encode("utf-8"),
                                   self.timeout)
@@ -322,6 +330,12 @@ class FlyAICliClient:
             env.pop(name_to_drop, None)
         if self.guard_network:
             env.pop("NODE_OPTIONS", None)
+        try:
+            reserve_http("flyai")
+        except QuotaExhausted as error:
+            raise FlyAIError(
+                "RATE_LIMITED" if error.code == "RATE_LIMITED" else "REQUEST_LIMIT"
+            ) from None
         self.requests += 1
         try:
             code, stdout, _ = self.runner(command, env, self.timeout)

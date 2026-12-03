@@ -10,6 +10,7 @@ import threading
 import time
 
 from stay_agent.providers.data.travel_clients import load_setting
+from stay_agent.providers.data.request_quota import QuotaExhausted, reserve_http
 
 ROOT = Path(__file__).resolve().parents[4]
 
@@ -105,6 +106,14 @@ class NodeTransport:
                 "HOMEPATH",
             }
         }
+        # Count one bounded model-bridge invocation before any process is spawned,
+        # so a runaway generation loop cannot exceed the project's model cap.
+        try:
+            reserve_http("model")
+        except QuotaExhausted as error:
+            raise AdapterError(
+                "RATE_LIMITED" if error.code == "RATE_LIMITED" else "REQUEST_LIMIT"
+            ) from None
         process = subprocess.Popen(
             self.command,
             stdin=subprocess.PIPE,

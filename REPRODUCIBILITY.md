@@ -58,8 +58,9 @@ D:\Anaconda3\envs\xunqi\python.exe -X utf8 scripts\run_offline_regression.py
 | backend-tests | `pytest -q -m "not live"`（根 `conftest.py` 拦截外部 DNS/TCP 与供应商 CLI） |
 | frontend-tests | `vitest run` |
 | frontend-build | `tsc --noEmit && vite build` |
-| browser-e2e | Playwright 对构建产物跑 `offline-full-path.spec.ts` + `travel.spec.ts`，所有 `/api/*` 由浏览器侧伪造，临时静态服务托管 |
+| browser-e2e | Playwright 对构建产物跑 6 个维护中离线 spec（offline-full-path / travel / card-walk-ranking / nearby-ui / r107-destination / r114-manual-identity，共 15 用例），所有 `/api/*` 由浏览器侧伪造，临时静态服务托管；其余旧 spec 因控件改名/移除未纳入 |
 | desktop-probe | `scripts/check_desktop_probe.py`：真窗口启动/退出 + 设置/策略隔离 |
+| exe-acceptance (opt-in) | `python -X utf8 scripts/check_exe_launch.py`：打包 `dist/windows/寻栖.exe` 启动/退出（需交互桌面、8000 空闲、隔离 XUNQI_RUNTIME_DIR） |
 | doc-check | `scripts/check_docs.py` |
 | architecture | `scripts/check_architecture.py` |
 | web-contract | `scripts/export_web_contract.py --check` |
@@ -69,7 +70,7 @@ D:\Anaconda3\envs\xunqi\python.exe -X utf8 scripts\run_offline_regression.py
 - ① **浏览器离线端到端**：Playwright 对 `frontend/dist` 构建产物运行，`/api/*` 全部由浏览器侧 `page.route` 伪造、临时静态服务托管，只证明前端交互与渲染，不触及真实后端。
 - ② **后端接口/集成测试**：真实 FastAPI 装配 + 进程内 TestClient + 合成适配器 + 临时库/运行目录，验证接口、幂等、额度与迁移；无真实上游 HTTP。
 - ③ **原生窗口探测**：`scripts/check_desktop_probe.py` 以 `scripts/app_window.py` 起真实 pywebview 窗口并销毁，验证启动/退出及设置、策略隔离；属源码运行窗口，非打包 EXE。
-- ④ **正式 EXE 启动/退出验收**：本轮**未执行**，也不由 ①–③ 替代；`寻栖.exe` / `launcher/` 托盘沿用历史 S11 交付，本轮回归未重新验证。
+- ④ **正式 EXE 启动/退出验收**：`scripts/check_exe_launch.py` 启动打包产物 `dist/windows/寻栖.exe`，隔离 `XUNQI_RUNTIME_DIR` 后轮询 `/api/health` 至就绪，再由 `寻栖.exe --quit` 触发优雅退出并确认端口释放；2026-12-04 本轮执行 **PASS**（health 1.84s、检出 pythonw 窗口、exe 正常退出、端口释放、无强杀）。与 ①–③ 互不替代。
 
 ## 7. 数据与额度隔离、可公开内容
 
@@ -87,8 +88,8 @@ D:\Anaconda3\envs\xunqi\python.exe -X utf8 scripts\run_offline_regression.py
 
 ## 9. 本轮收尾改动文件范围
 
-- 额度入口统一：`backend/stay_agent/providers/data/rollinggo_client.py`（默认 transport 走 `quota_transport("rollinggo")`）。
+- 额度入口统一：`rollinggo_client.py` 默认 transport 走 `quota_transport("rollinggo")`；飞猪 CLI/MCP 与模型桥在 spawn 边界按 `flyai`/`model` 预占同一账本（`flyai_client.py`、`llm/adapters.py`、`request_quota.py` 增加 `flyai`/`model` 策略）。
 - 运行目录隔离：`backend/stay_agent/runtime_paths.py`（新增）、`backend/stay_agent/devmode/__init__.py`、`backend/stay_agent/devmode/policy.py`、`backend/stay_agent/app_context.py`。
 - 开发者演练同键并发：`backend/stay_agent/devmode/reliability.py`（同键同参去重、同键不同参 `RunConflict`、终态缓存）。
-- 验收脚本：`scripts/run_browser_e2e.py`（新增）、`scripts/check_desktop_probe.py`（新增）、`scripts/run_offline_regression.py`（新增 browser-e2e / desktop-probe 两门）。
-- 测试：`tests/backend/test_quota_wiring_be5.py`、`tests/backend/test_idempotency_and_bounds_be4.py`、`tests/backend/test_runtime_isolation_be3.py`、`tests/backend/test_devmode_policy_s6.py`、`tests/backend/test_observability_be6.py`、`frontend/e2e/offline-full-path.spec.ts`（新增）。
+- 验收脚本：`scripts/run_browser_e2e.py`、`scripts/check_desktop_probe.py`、`scripts/check_exe_launch.py`（正式 EXE 启动/退出，opt-in）、`scripts/run_offline_regression.py`（browser-e2e 跑 6 spec + desktop-probe 共八门）。
+- 测试：`tests/backend/test_quota_wiring_be5.py`、`tests/backend/test_subprocess_quota_be5.py`、`tests/backend/test_idempotency_and_bounds_be4.py`、`tests/backend/test_runtime_isolation_be3.py`、`tests/backend/test_devmode_policy_s6.py`、`tests/backend/test_observability_be6.py`、`frontend/e2e/offline-full-path.spec.ts` 等 6 个维护中离线 e2e spec。

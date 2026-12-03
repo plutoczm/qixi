@@ -13,8 +13,10 @@ by source, so:
   configured ceiling on its own (env may only tighten it).
 
 The subprocess suppliers (FlyAI CLI, model bridge) cannot expose their raw HTTP
-attempts to this process, so they are explicitly out of scope here and stay
-marked "not provable" — they are never counted as if they were observable HTTP.
+attempts to this process. They are counted once per bounded subprocess invocation
+at the spawn boundary (source ``"flyai"`` and ``"model"``), so a runaway loop can
+never exceed the project cap even though the exact upstream HTTP calls remain
+"not provable" — they are never counted as if they were observable HTTP.
 """
 from __future__ import annotations
 
@@ -37,6 +39,9 @@ DEFAULT_POLICIES: dict[str, tuple[int, int]] = {
     "amap": (10, 300),
     "tencent": (10, 300),
     "didi": (10, 300),
+    # Subprocess suppliers: one unit per bounded invocation (see module docstring).
+    "flyai": (4, 100),
+    "model": (6, 200),
 }
 _HARD_CEILING_PER_MINUTE = 32
 _HARD_CEILING_PER_DAY = 500
