@@ -17,6 +17,16 @@ BACKEND_NAV_ROW = re.compile(r"^\| (BE\d+) \|", re.M)
 BACKEND_NAV_RANGE = re.compile(r"S12\.(\d+)\s*[–-]\s*S12\.(\d+)")
 BACKEND_AC_LABELS = [f"BE{i:02}" for i in range(1, 11)]
 BACKEND_PHASES = [(f"BE{i + 1}", 31 + 3 * i, 33 + 3 * i) for i in range(6)]
+EVAL_PHASES = [(f"EV{i + 1}", 49 + 3 * i, 51 + 3 * i) for i in range(4)]
+EVAL_AC_LABELS = [f"EV{i:02}" for i in range(1, 11)]
+EVAL_AC_MAP = {
+    "EV1": ("EV01", "EV02"),
+    "EV2": ("EV03", "EV04", "EV05"),
+    "EV3": ("EV06", "EV07", "EV08"),
+    "EV4": ("EV09", "EV10"),
+}
+EVAL_AC = re.compile(r"^\| (EV\d{2}) \|", re.M)
+EVAL_NAV_ROW = re.compile(r"^\| (EV[1-9]\d*) \|", re.M)
 
 
 def check_plan(content: str, name: str, errors: list[str]) -> None:
@@ -71,7 +81,7 @@ def check_runtime(content: str, criteria: set[str], errors: list[str]) -> list[s
 
 
 def check_progress(content: str, steps: list[str], errors: list[str]) -> None:
-    """Validate only the active BE phase, with a single accepted checkpoint."""
+    """Validate only the active EV phase, with a single accepted checkpoint."""
     fields: dict[str, str] = {}
     for field in (
         "current_stage", "current_step", "current_status",
@@ -90,26 +100,29 @@ def check_progress(content: str, steps: list[str], errors: list[str]) -> None:
         errors.append("progress.md: retain only position, current phase and current phase evidence")
     if re.search(r"^historical_through:", content, re.M) or ROW.search(content):
         errors.append("progress.md: historical checkpoints and stage tables must be cleared")
-    if re.search(r"^\| BE\d+ \|", content, re.M):
-        errors.append("progress.md: backend phase status tables must not accumulate")
+    if re.search(r"^\| (?:BE|EV)\d+ \|", content, re.M):
+        errors.append("progress.md: phase status tables must not accumulate")
 
     checkpoints = ["null", *steps]
     accepted = fields["last_accepted_step"]
-    if accepted not in checkpoints or "S12.30" not in checkpoints:
+    if accepted not in checkpoints or "S12.30" not in checkpoints or "S12.48" not in checkpoints:
         errors.append("progress.md: step checkpoint is absent from the runtime plan")
         return
     accepted_count = checkpoints.index(accepted)
-    if accepted_count < checkpoints.index("S12.30"):
+    if accepted_count < checkpoints.index("S12.48"):
         errors.append("progress.md: completed historical steps must not be reopened")
         return
 
     phase_steps = {
-        f"BE{i + 1}": [f"S12.{31 + 3 * i + j}" for j in range(3)]
-        for i in range(6)
+        name: [f"S12.{i}" for i in range(start, end + 1)]
+        for name, start, end in EVAL_PHASES
     }
-    backend_steps = [step for group in phase_steps.values() for step in group]
-    if steps[checkpoints.index("S12.30"):] != backend_steps:
-        errors.append("plan_runtime.md: unexpected BE1–BE6 serial step ranges")
+    specialty_steps = [
+        f"S12.{i}" for _, start, end in BACKEND_PHASES + EVAL_PHASES
+        for i in range(start, end + 1)
+    ]
+    if steps[checkpoints.index("S12.30"):] != specialty_steps:
+        errors.append("plan_runtime.md: unexpected BE1–BE6 / EV1–EV4 serial step ranges")
         return
 
     expected = steps[accepted_count] if accepted_count < len(steps) else "null"
@@ -123,7 +136,7 @@ def check_progress(content: str, steps: list[str], errors: list[str]) -> None:
         or fields["current_backend_phase"] != phase
         or status not in allowed
     ):
-        errors.append("progress.md: current position and BE phase must follow last accepted step")
+        errors.append("progress.md: current position and EV phase must follow last accepted step")
 
     records = []
     evidence_section = False
@@ -141,7 +154,7 @@ def check_progress(content: str, steps: list[str], errors: list[str]) -> None:
         if phase != "null" else []
     )
     if records != expected_records:
-        errors.append("progress.md: only consecutive accepted steps within the current BE phase are allowed")
+        errors.append("progress.md: only consecutive accepted steps within the current EV phase are allowed")
 
     if phase == "null":
         current = content.partition("## 当前阶段记录")[2].partition("## 本阶段逐步验收")[0]
@@ -188,6 +201,70 @@ def check_backend(spec: str, runtime: str, steps: list[str], errors: list[str]) 
             errors.append(f"plan_runtime.md: backend {name} must reference BE01–BE10 acceptance items")
 
 
+def check_evaluation(spec: str, baseline: str, runtime: str, errors: list[str]) -> None:
+    """Check the EV contract, frozen and runtime maps and each step's EV criteria."""
+    rows = [
+        [cell.strip() for cell in line.strip("|").split("|")]
+        for line in spec.splitlines() if EVAL_AC.match(line)
+    ]
+    if [row[0] for row in rows] != EVAL_AC_LABELS:
+        errors.append("spec.md: expected EV01–EV10 acceptance rows in sequence")
+    elif any(len(row) != 2 or not all(row) for row in rows):
+        errors.append("spec.md: incomplete EV acceptance row")
+    expected_phases = [name for name, _, _ in EVAL_PHASES]
+    for label, content, width, ac_col in (
+        ("plan_runtime.md", runtime, 4, 3),
+        ("plan_baseline.md", baseline, 6, 4),
+    ):
+        nav = [
+            [cell.strip() for cell in line.strip("|").split("|")]
+            for line in content.splitlines() if EVAL_NAV_ROW.match(line)
+        ]
+        if [row[0] for row in nav] != expected_phases:
+            errors.append(f"{label}: expected EV1–EV4 navigation in sequence")
+            continue
+        for index, (row, (name, start, end)) in enumerate(zip(nav, EVAL_PHASES)):
+            if len(row) != width or not all(row):
+                errors.append(f"{label}: incomplete {name} navigation row")
+                continue
+            if not BACKEND_NAV_RANGE.fullmatch(row[2]) or row[2] not in (
+                f"S12.{start}–S12.{end}", f"S12.{start}-S12.{end}",
+            ):
+                errors.append(f"{label}: wrong step range for {name}")
+            if tuple(row[ac_col].split()) != EVAL_AC_MAP[name]:
+                errors.append(f"{label}: wrong acceptance mapping for {name}")
+            if label == "plan_baseline.md":
+                predecessor = "S12.48" if index == 0 else expected_phases[index - 1]
+                if row[3] != predecessor:
+                    errors.append(f"{label}: wrong prerequisite for {name}")
+    headings = re.findall(r"^### (EV\d+) ", runtime, re.M)
+    if headings != expected_phases:
+        errors.append("plan_runtime.md: expected EV1–EV4 phase headings")
+    current_phase = None
+    phase_seen: dict[str, list[str]] = {name: [] for name in expected_phases}
+    phase_criteria: dict[str, set[str]] = {name: set() for name in expected_phases}
+    for line in runtime.splitlines():
+        heading = re.match(r"^### (EV\d+) ", line)
+        if heading:
+            current_phase = heading[1]
+        elif line.startswith("### ") or line.startswith("## "):
+            current_phase = None
+        if current_phase not in phase_seen or not STEP_ROW.match(line):
+            continue
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if len(cells) != 5:
+            continue
+        phase_seen[current_phase].append(cells[0])
+        refs = {ref for ref in cells[4].split() if ref.startswith("EV")}
+        if not refs or not refs.issubset(EVAL_AC_MAP[current_phase]):
+            errors.append(f"plan_runtime.md: invalid EV criterion for {cells[0]}")
+        phase_criteria[current_phase].update(refs)
+    for name, start, end in EVAL_PHASES:
+        wanted = [f"S12.{i}" for i in range(start, end + 1)]
+        if phase_seen[name] != wanted or phase_criteria[name] != set(EVAL_AC_MAP[name]):
+            errors.append(f"plan_runtime.md: incomplete steps or EV criteria coverage for {name}")
+
+
 def check() -> tuple[list[str], dict[str, int]]:
     errors: list[str] = []
     counts = {"documents": 0, "links": 0, "phases": 0, "steps": 0, "acceptance_cases": 0}
@@ -221,11 +298,16 @@ def check() -> tuple[list[str], dict[str, int]]:
         errors.append("spec.md: expected AC01–AC34 and REF01–REF06 in sequence")
     counts["acceptance_cases"] = len(cases) + len(refs)
     runtime = docs.get("plan_runtime.md", "")
-    steps = check_runtime(runtime, set(cases + refs), errors)
+    steps = check_runtime(runtime, set(cases + refs + BACKEND_AC_LABELS + EVAL_AC_LABELS), errors)
     counts["phases"] = len(re.findall(r"^## S\d+ ", runtime, re.M))
     counts["steps"] = len(steps)
     check_progress(docs.get("progress.md", ""), steps, errors)
     check_backend(spec, runtime, steps, errors)
+    check_evaluation(spec, docs.get("plan_baseline.md", ""), runtime, errors)
+    counts["backend_phases"] = len(BACKEND_PHASES)
+    counts["backend_acceptance_cases"] = len(BACKEND_AC_LABELS)
+    counts["evaluation_phases"] = len(EVAL_PHASES)
+    counts["evaluation_acceptance_cases"] = len(EVAL_AC.findall(spec))
     return errors, counts
 
 

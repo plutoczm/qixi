@@ -51,14 +51,15 @@ D:\Anaconda3\envs\xunqi\python.exe -X utf8 scripts\app_window.py --url http://12
 D:\Anaconda3\envs\xunqi\python.exe -X utf8 scripts\run_offline_regression.py
 ```
 
-8 道门，任一非 0 退出即整体 FAIL，全程零真实网络/供应商/模型调用：
+9 道门，任一非 0 退出即整体 FAIL，全程零真实网络/供应商/模型调用：
 
 | 门 | 内容 |
 | --- | --- |
 | backend-tests | `pytest -q -m "not live"`（根 `conftest.py` 拦截外部 DNS/TCP 与供应商 CLI） |
 | frontend-tests | `vitest run` |
 | frontend-build | `tsc --noEmit && vite build` |
-| browser-e2e | Playwright 对构建产物跑 6 个维护中离线 spec（offline-full-path / travel / card-walk-ranking / nearby-ui / r107-destination / r114-manual-identity，共 15 用例），所有 `/api/*` 由浏览器侧伪造，临时静态服务托管；其余旧 spec 因控件改名/移除未纳入 |
+| browser-e2e | Playwright 对构建产物跑 7 个维护中离线 spec（offline-full-path / travel / card-walk-ranking / nearby-ui / r107-destination / r114-manual-identity / eval-console，共 18 用例），所有 `/api/*` 由浏览器侧伪造，临时静态服务托管；其余旧 spec 因控件改名/移除未纳入 |
+| eval-assets | `scripts/evaluation/check_eval_assets.py`：严格加载 150 需求（dev100/test50）+ 50 工作流 + 可选 30 回放，校验清单/版本/split 隔离 |
 | desktop-probe | `scripts/check_desktop_probe.py`：真窗口启动/退出 + 设置/策略隔离 |
 | exe-acceptance (opt-in) | `python -X utf8 scripts/check_exe_launch.py`：打包 `dist/windows/寻栖.exe` 启动/退出（需交互桌面、8000 空闲、隔离 XUNQI_RUNTIME_DIR） |
 | doc-check | `scripts/check_docs.py` |
@@ -83,7 +84,7 @@ D:\Anaconda3\envs\xunqi\python.exe -X utf8 scripts\run_offline_regression.py
 1. 复制源码，排除 `.git`、`node_modules`、`dist`、`runtime`、`private`、`__pycache__`、`*.db*`、`.env`。
 2. 依第 2、3 节安装依赖并 `npm run build`。
 3. `python -X utf8 scripts\dev.py --demo --port <空闲端口> --runtime-dir runtime\_repro`，确认 `GET /api/health` 返回正常后停止。
-4. `python -X utf8 scripts\run_offline_regression.py`，期望 8 门全 PASS。
+4. `python -X utf8 scripts\run_offline_regression.py`，期望 9 门全 PASS。
 5. 提交、推送等另需授权后执行（本文件不触发）。
 
 ## 9. 本轮收尾改动文件范围
@@ -91,5 +92,6 @@ D:\Anaconda3\envs\xunqi\python.exe -X utf8 scripts\run_offline_regression.py
 - 额度入口统一：`rollinggo_client.py` 默认 transport 走 `quota_transport("rollinggo")`；飞猪 CLI/MCP 与模型桥在 spawn 边界按 `flyai`/`model` 预占同一账本（`flyai_client.py`、`llm/adapters.py`、`request_quota.py` 增加 `flyai`/`model` 策略）。
 - 运行目录隔离：`backend/stay_agent/runtime_paths.py`（新增）、`backend/stay_agent/devmode/__init__.py`、`backend/stay_agent/devmode/policy.py`、`backend/stay_agent/app_context.py`。
 - 开发者演练同键并发：`backend/stay_agent/devmode/reliability.py`（同键同参去重、同键不同参 `RunConflict`、终态缓存）。
-- 验收脚本：`scripts/run_browser_e2e.py`、`scripts/check_desktop_probe.py`、`scripts/check_exe_launch.py`（正式 EXE 启动/退出，opt-in）、`scripts/run_offline_regression.py`（browser-e2e 跑 6 spec + desktop-probe 共八门）。
+- 验收脚本：`scripts/run_browser_e2e.py`、`scripts/evaluation/check_eval_assets.py`（数据/评测资产门）、`scripts/check_desktop_probe.py`、`scripts/check_exe_launch.py`（正式 EXE 启动/退出，opt-in）、`scripts/run_offline_regression.py`（browser-e2e 跑 7 spec + eval-assets + desktop-probe 共九门）。
+- 评测专项（EV1–EV4）：数据集 `datasets/evaluation/`（需求理解 dev100/test50、合成工作流 50、manifest）；离线执行器/指标/报告 `backend/stay_agent/devmode/eval_{datasets,execution,metrics,report,reports}.py`；CLI `scripts/evaluation/run_offline_eval.py`（`--kind requirement|replay|workflow`）与 `check_eval_assets.py`；开发者工作台“评测报告”tab 经 `frontend/src/DeveloperConsole.tsx` 与 `/api/dev/evaluations` 系列只读接口（用户模式 404、固定报告根、脱敏 JSON/CSV 导出）。报告写入 `runtime/evaluation/reports/`（Git 忽略）；标注均 provisional、真实 LLM 未运行、真实留存仅 30 行且无可评分报价。
 - 测试：`tests/backend/test_quota_wiring_be5.py`、`tests/backend/test_subprocess_quota_be5.py`、`tests/backend/test_idempotency_and_bounds_be4.py`、`tests/backend/test_runtime_isolation_be3.py`、`tests/backend/test_devmode_policy_s6.py`、`tests/backend/test_observability_be6.py`、`frontend/e2e/offline-full-path.spec.ts` 等 6 个维护中离线 e2e spec。

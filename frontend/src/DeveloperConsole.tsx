@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react';
-import { devWorkflow, devTraces, devTrace, devMetrics, devPolicy, saveDevPolicy, resetDevPolicy } from './api';
-import type { DevWorkflow, DevTraceRun, DevMetrics, DevPolicy, DevPolicyPatch } from './api';
+import { devWorkflow, devTraces, devTrace, devMetrics, devPolicy, saveDevPolicy, resetDevPolicy,
+  devEvaluations, devEvaluation, devEvaluationCompare, devEvaluationExportUrl } from './api';
+import type { DevWorkflow, DevTraceRun, DevMetrics, DevPolicy, DevPolicyPatch,
+  DevEvalReports, DevEvalReport, DevEvalCompare } from './api';
 
 type Props = { open: boolean; onClose: () => void };
-type Tab = 'workflow' | 'traces' | 'metrics' | 'policy';
+type Tab = 'workflow' | 'traces' | 'metrics' | 'evaluations' | 'policy';
 
 const TABS: { id: Tab; label: string }[] = [
   { id: 'workflow', label: '工作流' },
   { id: 'traces', label: '运行轨迹' },
   { id: 'metrics', label: '运行评测' },
+  { id: 'evaluations', label: '评测报告' },
   { id: 'policy', label: '策略配置' },
 ];
 
@@ -35,6 +38,13 @@ function formatTime(epoch: number | null | undefined): string {
 function asText(value: number | boolean | undefined) {
   if (typeof value === 'boolean') return value ? '通过' : '未通过';
   if (typeof value === 'number') return `${(value * 100).toFixed(1)}%`;
+  return '—';
+}
+
+function metricText(value: unknown): string {
+  if (typeof value === 'number') return Number.isInteger(value) ? String(value) : value.toFixed(4);
+  if (typeof value === 'string') return value;
+  if (typeof value === 'boolean') return value ? 'true' : 'false';
   return '—';
 }
 
@@ -73,6 +83,13 @@ export default function DeveloperConsole({ open, onClose }: Props) {
   const [policyNotes, setPolicyNotes] = useState<string[]>([]);
   const [policyBusy, setPolicyBusy] = useState(false);
   const [selectedRun, setSelectedRun] = useState<DevTraceRun | null>(null);
+  const [evalReports, setEvalReports] = useState<DevEvalReports | null>(null);
+  const [evalDetail, setEvalDetail] = useState<DevEvalReport | null>(null);
+  const [evalSelected, setEvalSelected] = useState('');
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
+  const [compareResult, setCompareResult] = useState<DevEvalCompare | null>(null);
+  const [evalMsg, setEvalMsg] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -185,6 +202,46 @@ export default function DeveloperConsole({ open, onClose }: Props) {
     setPolicyDraft({ ...policyDraft, retry, degradation });
     setPolicyNotes(notes);
     setPolicyMsg('');
+  }
+
+  useEffect(() => {
+    if (!open || tab !== 'evaluations' || evalReports) return;
+    let active = true;
+    setError('');
+    setLoading(true);
+    (async () => {
+      try {
+        const data = await devEvaluations();
+        if (active) setEvalReports(data);
+      } catch (reason) {
+        if (active) setError(reason instanceof Error ? reason.message : '读取评测报告失败');
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
+    return () => { active = false; };
+  }, [open, tab, evalReports]);
+
+  async function openEvaluation(id: string) {
+    setError('');
+    setEvalMsg('');
+    try {
+      setEvalDetail(await devEvaluation(id));
+      setEvalSelected(id);
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : '读取评测报告失败');
+    }
+  }
+
+  async function runCompare() {
+    if (!compareA || !compareB) { setEvalMsg('请先选择两份报告再比较。'); return; }
+    setEvalMsg('');
+    try {
+      setCompareResult(await devEvaluationCompare(compareA, compareB));
+    } catch (reason) {
+      setCompareResult(null);
+      setEvalMsg(reason instanceof Error ? reason.message : '比较失败');
+    }
   }
 
   if (!open) return null;
@@ -302,6 +359,132 @@ export default function DeveloperConsole({ open, onClose }: Props) {
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+
+          {tab === 'evaluations' && (
+            <div className="devconsole-stack">
+              {!evalReports && !evalDetail && <p className="devconsole-note">正在读取评测报告…</p>}
+              {evalReports && evalReports.reports.length === 0 && !evalDetail && (
+                <p className="devconsole-note">尚未生成评测报告。可在离线环境运行 <code>scripts/evaluation/run_offline_eval.py</code> 生成后刷新；此页面不触发真实模型或网络。</p>
+              )}
+              {evalReports && evalReports.reports.length > 0 && !evalDetail && (
+                <>
+                  <p className="devconsole-note">共 {evalReports.count} 份已验证报告（目录 {evalReports.root}）；真实调用固定为 0，无效文件会被拒绝展示。</p>
+                  <table className="devmetric-table">
+                    <thead><tr><th>报告</th><th>类型 / 版本</th><th>模式</th><th>样本</th><th>失败</th><th>真实/模拟</th><th>主要指标</th><th>导出</th></tr></thead>
+                    <tbody>
+                      {evalReports.reports.map((rep) => (
+                        <tr key={rep.id}>
+                          <td>
+                            {rep.id}
+                            {rep.valid === false ? <em>（无效：{rep.reason}）</em>
+                              : <button className="devconsole-back" type="button" onClick={() => void openEvaluation(rep.id)}>查看</button>}
+                          </td>
+                          <td>{rep.kind ?? '—'}<br /><small>{rep.dataset_version ?? ''}{rep.split ? ` / ${rep.split}` : ''}</small></td>
+                          <td>{rep.mode ?? '—'}<br /><small>{rep.interpreter_id ?? ''}</small></td>
+                          <td>{rep.n_samples ?? '—'}</td>
+                          <td>{rep.n_failures ?? '—'}</td>
+                          <td>{rep.real_calls ?? 0} / {rep.fake_calls ?? 0}</td>
+                          <td>
+                            {rep.headline && Object.keys(rep.headline).length > 0
+                              ? Object.entries(rep.headline).map(([key, value]) => (
+                                <div key={key}><small>{key}</small> {metricText(value)}</div>
+                              ))
+                              : '—'}
+                          </td>
+                          <td>
+                            {rep.valid !== false && (
+                              <>
+                                <a className="devconsole-back" href={devEvaluationExportUrl(rep.id, 'json')} download>JSON</a>{' '}
+                                <a className="devconsole-back" href={devEvaluationExportUrl(rep.id, 'csv')} download>CSV</a>
+                              </>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  <div className="devconsole-subhead">版本对照</div>
+                  <div className="policy-toolbar">
+                    <select className="policy-input" value={compareA} onChange={(event) => setCompareA(event.target.value)}>
+                      <option value="">报告 A</option>
+                      {evalReports.reports.filter((rep) => rep.valid !== false).map((rep) => <option key={rep.id} value={rep.id}>{rep.id}</option>)}
+                    </select>
+                    <select className="policy-input" value={compareB} onChange={(event) => setCompareB(event.target.value)}>
+                      <option value="">报告 B</option>
+                      {evalReports.reports.filter((rep) => rep.valid !== false).map((rep) => <option key={rep.id} value={rep.id}>{rep.id}</option>)}
+                    </select>
+                    <button className="policy-secondary" type="button" onClick={() => void runCompare()}>比较</button>
+                  </div>
+                  {evalMsg && <p className="settings-error" role="alert">{evalMsg}</p>}
+                  {compareResult && (compareResult.comparable ? (
+                    <div className="devconsole-note">
+                      <p>可比报告，共 {compareResult.n_changed ?? 0} 条样本发生变化。</p>
+                      {compareResult.metric_deltas && Object.keys(compareResult.metric_deltas).length > 0 && (
+                        <table className="devmetric-table">
+                          <thead><tr><th>指标</th><th>差值</th></tr></thead>
+                          <tbody>
+                            {Object.entries(compareResult.metric_deltas).map(([key, value]) => (
+                              <tr key={key}><td>{key}</td><td>{metricText(value)}</td></tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="settings-error" role="alert">不可比：{compareResult.reason ?? '条件不一致'}</p>
+                  ))}
+                </>
+              )}
+              {evalDetail && (
+                <div className="devconsole-stack">
+                  <button className="devconsole-back" type="button" onClick={() => { setEvalDetail(null); setEvalSelected(''); }}>← 返回报告列表</button>
+                  <h3>{evalSelected}</h3>
+                  <p className="devconsole-note">
+                    {String(evalDetail.config.dataset_kind)} / {String(evalDetail.config.dataset_version)} · split {String(evalDetail.config.split ?? '—')} · {String(evalDetail.config.mode)} · 真实 {evalDetail.real_calls ?? 0} / 模拟 {evalDetail.fake_calls ?? 0}
+                  </p>
+                  <div className="devconsole-subhead">指标</div>
+                  <table className="devmetric-table">
+                    <thead><tr><th>指标</th><th>数值</th></tr></thead>
+                    <tbody>
+                      {Object.entries(evalDetail.metrics).filter(([, value]) => value === null || typeof value !== 'object').map(([key, value]) => (
+                        <tr key={key}><td>{key}</td><td>{metricText(value)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {Object.entries(evalDetail.metrics).filter(([, value]) => value !== null && typeof value === 'object').map(([key, value]) => (
+                    <details className="devconsole-details" key={key}><summary>{key}（明细）</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>
+                  ))}
+                  <div className="devconsole-subhead">失败样本（预期 / 实际 / 原因）</div>
+                  {evalDetail.sample_results.filter((sample) => sample.status && sample.status !== 'ok').length === 0 && (
+                    <p className="devconsole-note">本次没有失败样本。</p>
+                  )}
+                  <ol className="devtrace-events">
+                    {evalDetail.sample_results.filter((sample) => sample.status && sample.status !== 'ok').map((sample) => (
+                      <li key={String(sample.case_id)}>
+                        <div>
+                          <strong>{sample.case_id}</strong><em>{sample.status}</em>
+                          <small>{sample.error ?? ''}</small>
+                          <details className="devconsole-details"><summary>预期 / 实际</summary>
+                            <pre>{JSON.stringify({ expected: sample.expected, predicted: sample.predicted }, null, 2)}</pre>
+                          </details>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  {evalDetail.limitations && evalDetail.limitations.length > 0 && (
+                    <>
+                      <div className="devconsole-subhead">口径限制</div>
+                      <ul className="policy-advice">{evalDetail.limitations.map((line) => <li key={line}>{line}</li>)}</ul>
+                    </>
+                  )}
+                  <div className="policy-toolbar">
+                    <a className="devconsole-back" href={devEvaluationExportUrl(evalSelected, 'json')} download>导出 JSON</a>{' '}
+                    <a className="devconsole-back" href={devEvaluationExportUrl(evalSelected, 'csv')} download>导出 CSV</a>
+                  </div>
+                </div>
+              )}
             </div>
           )}
 

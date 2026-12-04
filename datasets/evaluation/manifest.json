@@ -1,0 +1,38 @@
+{
+  "generator": "scripts/evaluation/build_local_eval_sets.py",
+  "generated_at": "2026-12-04",
+  "schema_version": "xunqi.eval.datasets.v1",
+  "datasets": {
+    "requirement": {
+      "version": "xunqi.req.v1",
+      "dev": 100,
+      "test": 50,
+      "total": 150,
+      "root": "datasets/evaluation/",
+      "public": true,
+      "categories": [
+        "simple",
+        "complex",
+        "multi_turn",
+        "place_ambiguity",
+        "destination_waypoint",
+        "revision",
+        "boundary",
+        "injection"
+      ]
+    },
+    "workflow": {
+      "version": "xunqi.workflow.bench.v1",
+      "total": 50,
+      "root": "datasets/evaluation/",
+      "public": true
+    },
+    "replay": {
+      "version": "xunqi.replay.cleaned.v1",
+      "root": "runtime/evaluation/replay/",
+      "public": false,
+      "note": "真实历史观察，Git 忽略，按实际有效规模报告"
+    }
+  },
+  "notes": "需求理解与工作流为合成/模板（review_status=provisional，非人工金标，禁止以待测输出反写预期）。真实回放不含公开。"
+}

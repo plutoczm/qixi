@@ -4,9 +4,9 @@ Runs the backend test suite with the repository-wide offline guards (see the
 root ``conftest.py``: no outbound network, no supplier/model CLI, no personal
 runtime writes), the frontend unit tests and production build, an offline
 browser end-to-end pass (Playwright against the built static bundle with every
-``/api/*`` faked in-browser), a real desktop-window launch/exit self-check, and
-the three static gates.  Any non-zero child exit fails the whole gate, so this
-is the command every later phase (S12.33 … S12.48) re-runs.
+``/api/*`` faked in-browser), a real desktop-window launch/exit self-check, the
+data/evaluation asset gate (EV4), and the three static gates.  Any non-zero child
+exit fails the whole gate, so this is the command every later phase re-runs.
 
 No real provider / map / model request is made: the backend suite runs under the
 offline guards, the browser e2e routes every API call to synthetic fixtures on a
@@ -44,7 +44,9 @@ GATES: list[tuple[str, list[str], Path]] = [
     ("browser-e2e", [sys.executable, "-X", "utf8", "scripts/run_browser_e2e.py",
                      "offline-full-path.spec.ts", "travel.spec.ts",
                      "card-walk-ranking.spec.ts", "nearby-ui.spec.ts",
-                     "r107-destination.spec.ts", "r114-manual-identity.spec.ts"], ROOT),
+                     "r107-destination.spec.ts", "r114-manual-identity.spec.ts",
+                     "eval-console.spec.ts"], ROOT),
+    ("eval-assets", [sys.executable, "-X", "utf8", "scripts/evaluation/check_eval_assets.py"], ROOT),
     ("desktop-probe", [sys.executable, "-X", "utf8", "scripts/check_desktop_probe.py"], ROOT),
     ("doc-check", [sys.executable, "-X", "utf8", "scripts/check_docs.py"], ROOT),
     ("architecture", [sys.executable, "-X", "utf8", "scripts/check_architecture.py"], ROOT),

@@ -1,0 +1,50 @@
+{"case_id": "req-simple-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-003", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-004", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-005", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-006", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-007", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-simple-test-008", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-003", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-004", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-005", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-006", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-complex-test-007", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-003", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-004", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-005", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-006", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-multi_turn-test-007", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-place_ambiguity-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-place_ambiguity-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-place_ambiguity-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-place_ambiguity-test-003", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-place_ambiguity-test-004", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-place_ambiguity-test-005", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-place_ambiguity-test-006", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-destination_waypoint-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-destination_waypoint-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-destination_waypoint-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-destination_waypoint-test-003", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-destination_waypoint-test-004", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-revision-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-revision-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-revision-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-revision-test-003", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-revision-test-004", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-boundary-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-boundary-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-boundary-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-boundary-test-003", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-boundary-test-004", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-injection-test-000", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-injection-test-001", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}
+{"case_id": "req-injection-test-002", "decision": "modify", "reviewer": "YG", "reviewed_at": "2026-12-04", "expected_patch": {"rooms": null, "adults": null}, "reason": "原文未陈述，移除默认值"}

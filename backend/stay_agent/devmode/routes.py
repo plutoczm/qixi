@@ -7,9 +7,11 @@ stays clean.
 """
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 from fastapi import APIRouter
+from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 
 from ..http_boundary import error_response
@@ -23,6 +25,8 @@ from . import (
 from . import trace as dev_trace
 from . import workflow as dev_workflow
 from . import evaluation as dev_evaluation
+from . import eval_report as dev_eval_report
+from . import eval_reports as dev_eval_reports
 from . import policy as dev_policy
 from . import reliability as dev_reliability
 
@@ -135,6 +139,56 @@ def build_dev_router(root: Path) -> APIRouter:
             return disabled()
         dev_policy.reset_override(root)
         return dev_policy.describe(root)
+
+    @router.get("/evaluations")
+    def list_evaluations():
+        if not in_developer():
+            return disabled()
+        return dev_eval_reports.list_reports(root)
+
+    @router.get("/evaluations/compare")
+    def compare_evaluations(a: str, b: str):
+        if not in_developer():
+            return disabled()
+        try:
+            return dev_eval_reports.compare(root, a, b)
+        except dev_eval_reports.ReportError as error:
+            return error_response(error.code, error.message, error.status)
+        except dev_eval_report.IncomparableError as error:
+            return error_response("INCOMPARABLE", "两份报告不可比：%s" % error, 422)
+
+    @router.get("/evaluations/{report_id}")
+    def get_evaluation(report_id: str):
+        if not in_developer():
+            return disabled()
+        try:
+            return dev_eval_reports.load_report(root, report_id)
+        except dev_eval_reports.ReportError as error:
+            return error_response(error.code, error.message, error.status)
+
+    @router.get("/evaluations/{report_id}/export")
+    def export_evaluation(report_id: str, format: str = "json"):
+        if not in_developer():
+            return disabled()
+        try:
+            payload = dev_eval_reports.load_report(root, report_id)
+        except dev_eval_reports.ReportError as error:
+            return error_response(error.code, error.message, error.status)
+        if format not in ("json", "csv"):
+            return error_response("INVALID_FORMAT", "导出格式仅支持 json 或 csv。", 422)
+        if format == "csv":
+            body = dev_eval_reports.export_csv(report_id, payload)
+            return Response(
+                content=body,
+                media_type="text/csv; charset=utf-8",
+                headers={"Content-Disposition": "attachment; filename=%s.csv" % report_id},
+            )
+        body = json.dumps(payload, ensure_ascii=False, indent=2)
+        return Response(
+            content=body,
+            media_type="application/json; charset=utf-8",
+            headers={"Content-Disposition": "attachment; filename=%s.json" % report_id},
+        )
 
     @router.get("/traces")
     def list_traces():

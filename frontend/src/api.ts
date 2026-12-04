@@ -121,3 +121,31 @@ export const devMetrics = () => request<DevMetrics>('/api/dev/metrics');
 export const devPolicy = () => request<DevPolicy>('/api/dev/policy');
 export const saveDevPolicy = (patch: DevPolicyPatch) => request<DevPolicy>('/api/dev/policy', patch, undefined, 'PUT');
 export const resetDevPolicy = () => request<DevPolicy>('/api/dev/policy/reset', {});
+
+// Developer-mode evaluation reports (EV4). Read-only, verified reports under the
+// server-managed reports root; export is a plain download of the sanitised report.
+export type DevEvalHeadline = Record<string, number | string>;
+export type DevEvalReportSummary = {
+  id: string; valid: boolean; reason?: string; report_version?: string; kind?: string;
+  dataset_version?: string; split?: string | null; mode?: string; interpreter_id?: string;
+  reference_date?: string; generated_at?: string; n_samples?: number; n_failures?: number;
+  real_calls?: number; fake_calls?: number; headline?: DevEvalHeadline; n_a?: Record<string, string>;
+};
+export type DevEvalReports = { reports: DevEvalReportSummary[]; count: number; root: string; real_calls_allowed: boolean };
+export type DevEvalSample = { case_id?: string; status?: string; error?: string | null; expected?: unknown; predicted?: unknown; meta?: Record<string, unknown>; na?: Record<string, unknown> };
+export type DevEvalReport = {
+  report_version: string; generated_at?: string; config: Record<string, unknown>;
+  dataset_summary: Record<string, unknown>; metrics: Record<string, unknown>;
+  sample_results: DevEvalSample[]; errors?: unknown[]; limitations?: string[];
+  real_calls?: number; fake_calls?: number; sanitised?: boolean;
+};
+export type DevEvalCompare = {
+  comparable: boolean; reason?: string; variant_a?: unknown; variant_b?: unknown;
+  metric_deltas?: Record<string, unknown>; changed_samples?: unknown[]; n_changed?: number;
+};
+export const devEvaluations = () => request<DevEvalReports>('/api/dev/evaluations');
+export const devEvaluation = (id: string) => request<DevEvalReport>('/api/dev/evaluations/' + encodeURIComponent(id));
+export const devEvaluationCompare = (a: string, b: string) =>
+  request<DevEvalCompare>('/api/dev/evaluations/compare?a=' + encodeURIComponent(a) + '&b=' + encodeURIComponent(b));
+export const devEvaluationExportUrl = (id: string, format: 'json' | 'csv') =>
+  '/api/dev/evaluations/' + encodeURIComponent(id) + '/export?format=' + format;
