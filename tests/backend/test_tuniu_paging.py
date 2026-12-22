@@ -231,3 +231,53 @@ def test_same_hotel_new_price_on_another_page_keeps_original_observation(tmp_pat
         assert [hotel["id"] for hotel in after["hotels"]] == [71]
         assert after["hotels"][0]["reference_price_fen"] == 18000
         assert store.load(before["request_id"], 71)["place"] == "广州"
+
+
+@pytest.mark.parametrize(
+    ("first", "second", "third"),
+    [
+        ([search_row()], [search_row(71, "异名酒店")], [search_row()]),
+        ([search_row()], [search_row(72)], [search_row(73)]),
+        ([search_row()], [search_row(), search_row(71, "异名酒店")], [search_row()]),
+        ([search_row(), search_row(71, "异名酒店")], [], [search_row(71, "异名酒店")]),
+    ],
+)
+def test_ambiguous_identity_stays_out_on_all_later_pages(tmp_path, first, second, third):
+    from stay_agent.storage import SessionError
+
+    other = search_row(80, "保留酒店", "街80号")
+    source = PagedHotelTools(first=[*first, other], second=second, third=third)
+    client, _, store = app_with_source(tmp_path, source)
+    with client:
+        initial = client.post("/api/search", json=search_body()).json()
+        rid = initial["request_id"]
+        for page in (2, 3):
+            fetched = client.post("/api/search/next", json={
+                "request_id": rid, "expected_page": page,
+            })
+            assert fetched.status_code == 200
+            data = fetched.json()
+            assert [hotel["id"] for hotel in data["hotels"]] == [80]
+            assert data["queried_at"] == initial["queried_at"]
+            assert data["status"] == "partial"
+            assert data["coverage"]["returned_count"] == 1
+            assert "observed_identities" not in data
+            assert CURSOR not in fetched.text
+            assert store.load(rid, 80)["place"] == "广州"
+            for hotel_id in (71, 72, 73):
+                with pytest.raises(SessionError, match="HOTEL_NOT_IN_SEARCH"):
+                    store.load(rid, hotel_id)
+        assert len(source.calls) == 3
+
+
+def test_read_at_cache_capacity_does_not_evict_an_active_paging_session(tmp_path, monkeypatch):
+    monkeypatch.setattr("stay_agent.tuniu_service._MAX_ENTRIES", 2)
+    source = PagedHotelTools()
+    client, _, _ = app_with_source(tmp_path, source)
+    with client:
+        ids = [client.post("/api/search", json=search_body()).json()["request_id"] for _ in range(2)]
+        for rid in ids:
+            assert client.post("/api/search/next", json={
+                "request_id": rid, "expected_page": 2,
+            }).status_code == 200
+        assert len(source.calls) == 4

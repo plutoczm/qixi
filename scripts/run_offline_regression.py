@@ -14,10 +14,11 @@ loopback static server, and the desktop probe only opens the offline bundle.
 
 Browser e2e scope: the gate runs the maintained offline specs whose selectors
 match the current ``App.tsx`` UI (offline-full-path / travel / card-walk-ranking /
-nearby-ui / r107-destination / r114-manual-identity).  The remaining legacy spec
+nearby-ui / r107-destination / r114-manual-identity / eval-console /
+tuniu-default).  The remaining legacy spec
 files (branch-walk, candidate-compare, map-first, named-hotel, natural-query,
 price-web, r68-p6-offline-render, r70-ac14-bed, r73-p7-decision, recall,
-recall-continuation, tuniu-default) target controls/regions that were later
+recall-continuation) target controls/regions that were later
 removed or renamed in the UI (e.g. the "比较多家餐厅周边住宿" toggle and
 "从一个目的地开始" placeholder no longer exist), so they cannot pass against the
 current bundle and are tracked as spec-rewrite debt rather than silently included.
@@ -45,7 +46,7 @@ GATES: list[tuple[str, list[str], Path]] = [
                      "offline-full-path.spec.ts", "travel.spec.ts",
                      "card-walk-ranking.spec.ts", "nearby-ui.spec.ts",
                      "r107-destination.spec.ts", "r114-manual-identity.spec.ts",
-                     "eval-console.spec.ts"], ROOT),
+                     "eval-console.spec.ts", "tuniu-default.spec.ts"], ROOT),
     ("eval-assets", [sys.executable, "-X", "utf8", "scripts/evaluation/check_eval_assets.py"], ROOT),
     ("desktop-probe", [sys.executable, "-X", "utf8", "scripts/check_desktop_probe.py"], ROOT),
     ("doc-check", [sys.executable, "-X", "utf8", "scripts/check_docs.py"], ROOT),

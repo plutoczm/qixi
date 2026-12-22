@@ -60,6 +60,26 @@ class SearchRecord:
     attempted_page: int = 1
 
 
+def _unique_page_members(page: TuniuSearchEvidence, earlier=()):
+    """Check both directions across *all* seen pages, not just the last survivors."""
+    by_id = {}
+    by_place = {}
+    rejected = set()
+    for ident, place in page.observed_identities:
+        if by_id.setdefault(ident, place) != place:
+            rejected.add(ident)
+        old_id = by_place.setdefault(place, ident)
+        if old_id != ident:
+            rejected.update((old_id, ident))
+
+    # Keep source order and the original price when only the price changed.
+    members = {}
+    for hotel in (*earlier, *page.hotels):
+        members.setdefault(hotel.hotel_id, hotel)
+    kept = tuple(hotel for key, hotel in members.items() if key not in rejected)
+    return kept, len(members) - len(kept)
+
+
 class TuniuQuoteService:
     source_id = "tuniu"
     data_mode = "live"
@@ -118,8 +138,6 @@ class TuniuQuoteService:
         for key in list(self._records):
             if self._records[key].expires <= now:
                 self._records.pop(key)
-        while len(self._records) >= _MAX_ENTRIES:
-            self._records.popitem(last=False)
 
     def _record(self, request_id):
         with self._lock:
@@ -210,6 +228,12 @@ class TuniuQuoteService:
                 else:
                     with live_client.request_window(source_context):
                         evidence = projector.search(query, city=city, keyword=keyword)
+                unique, rejected = _unique_page_members(evidence)
+                if rejected:
+                    evidence = replace(
+                        evidence, hotels=unique, status="partial",
+                        excluded_count=evidence.excluded_count + rejected,
+                    )
                 hotels, metadata = self._summaries(evidence.hotels)
                 request_id = "tuniu-" + evidence.request_id
                 store.save(
@@ -219,6 +243,9 @@ class TuniuQuoteService:
                 )
                 with self._lock:
                     self._prune()
+                    # Reading a full cache must never evict a still-live session.
+                    while len(self._records) >= _MAX_ENTRIES:
+                        self._records.popitem(last=False)
                     self._records[request_id] = SearchRecord(
                         evidence, live_client, self.clock() + 1800, threading.Lock(), query,
                     )
@@ -285,36 +312,16 @@ class TuniuQuoteService:
                 fetched = TuniuProvider(
                     record.client.call_tool, mode="offline_test",
                 ).page(before, page_num=expected_page)
-                merged_by_id = {hotel.hotel_id: hotel for hotel in before.hotels}
-                rejected = set()
-                for new_hotel in fetched.hotels:
-                    previous = merged_by_id.get(new_hotel.hotel_id)
-                    if previous is not None:
-                        if (previous.name, previous.address, previous.city) != (
-                            new_hotel.name, new_hotel.address, new_hotel.city
-                        ):
-                            rejected.add(new_hotel.hotel_id)
-                        # Keep the first observation's reference price; a price
-                        # change on another page is NOT an identity conflict.
-                        continue
-                    # A name/address collision under another ID is ambiguous too.
-                    for old_hotel in before.hotels:
-                        if (old_hotel.hotel_id != new_hotel.hotel_id and
-                                (old_hotel.name, old_hotel.address, old_hotel.city) ==
-                                (new_hotel.name, new_hotel.address, new_hotel.city)):
-                            rejected.update((old_hotel.hotel_id, new_hotel.hotel_id))
-                    merged_by_id[new_hotel.hotel_id] = new_hotel
-                for identity in rejected:
-                    merged_by_id.pop(identity, None)
-                all_hotels = tuple(merged_by_id.values())
+                all_hotels, rejected = _unique_page_members(fetched, before.hotels)
                 over_limit = len(all_hotels) > before.scope.limit
                 final_hotels = all_hotels[:before.scope.limit]
-                excluded = before.excluded_count + fetched.excluded_count + len(rejected)
+                excluded = before.excluded_count + fetched.excluded_count + rejected
                 limited = fetched.limited or over_limit
                 # Keep earliest observation timestamp; new pages aren't proof
                 # that first-page prices were refreshed.
                 merged = replace(
                     before, hotels=final_hotels,
+                    observed_identities=fetched.observed_identities,
                     current_page=expected_page,
                     total_pages=fetched.total_pages,
                     excluded_count=excluded,

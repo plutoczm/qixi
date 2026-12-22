@@ -11,6 +11,27 @@ import {money, safeBooking, sourceEntry, stale, timeText} from './format';
 import {DEMO_SOURCE_NAME} from './OfflineNotice';
 import type {Hotel, QuotesResponse, SearchInput} from './types';
 
+const FAVORITE_KEY='xunqi.favorite.hotels';
+
+function readFavorite(id:number):boolean {
+  try {
+    const raw = window.localStorage.getItem(FAVORITE_KEY);
+    if (!raw) return false;
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) && parsed.includes(id);
+  } catch { return false; }
+}
+
+function writeFavorite(id:number,on:boolean):void {
+  try {
+    const raw = window.localStorage.getItem(FAVORITE_KEY);
+    const parsed: unknown = raw ? JSON.parse(raw) : [];
+    const current = Array.isArray(parsed) ? parsed.filter((value): value is number => typeof value==='number') : [];
+    const next = on ? Array.from(new Set([...current,id])) : current.filter(value => value!==id);
+    window.localStorage.setItem(FAVORITE_KEY,JSON.stringify(next));
+  } catch { /* 收藏是纯前端增强，本地存储不可用时静默降级 */ }
+}
+
 type TransportProps=Pick<ComponentProps<typeof HotelTransport>,'destination'|'onObservation'>;
 
 export default function HotelCard({hotel,requestId,queriedAt,context,sourceName='道旅',sourceId,offline=false,compareSelected,compareDisabled,onCompareToggle,onQuote,transport}:{hotel:Hotel;requestId:string;queriedAt:string;context:SearchInput;sourceName?:string;sourceId?:string;offline?:boolean;compareSelected:boolean;compareDisabled:boolean;onCompareToggle:()=>void;onQuote?:(quote:QuotesResponse|null)=>void;transport?:TransportProps}) {
@@ -20,6 +41,8 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
   const [error,setError] = useState('');
   const [visible,setVisible] = useState(20);
   const [imageFailed,setImageFailed] = useState(false);
+  const [favorite,setFavorite] = useState<boolean>(()=>readFavorite(hotel.id));
+  const [beat,setBeat] = useState(0);
   const [,tick] = useState(0);
   const controller = useRef<AbortController|null>(null);
   const generation = useRef(0);
@@ -45,6 +68,10 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
     } finally {window.clearTimeout(timeout);if(generation.current===current)setLoading(false);}
   }
   function toggle() {if(expanded){setExpanded(false);}else if(data){setExpanded(true);}else{void load();}}
+  function toggleFavorite() {
+    setFavorite(previous=>{const next=!previous;writeFavorite(hotel.id,next);return next;});
+    setBeat(value=>value+1);
+  }
   const score = hotel.guest_score;
   const scoreLabel = score && Number.isFinite(score.value) && score.value >= 0 &&
     Number.isFinite(score.scale) && score.scale > 0 && score.value <= score.scale && score.source.trim()
@@ -58,6 +85,9 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
         {hotel.image_url && !imageFailed ? <img src={hotel.image_url} alt={hotel.name} loading="lazy" referrerPolicy="no-referrer" onError={()=>setImageFailed(true)}/> :
           <div className="photo-fallback"><span>栖</span><small>暂无住宿图片</small></div>}
         <span className="photo-badge">{sourceLabel} · 住宿</span>
+        <button type="button" className={'hotel-favorite'+(favorite?' is-favorite':'')} aria-pressed={favorite} aria-label={(favorite?'取消收藏：':'收藏：')+hotel.name} onClick={toggleFavorite}>
+          <svg key={beat} className={beat>0?'is-beating':''} viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 20.3 4.6 13a4.6 4.6 0 0 1 6.5-6.5l.9.9.9-.9A4.6 4.6 0 0 1 19.4 13z"/></svg>
+        </button>
       </div>
       <div className="hotel-body">
         <div className="hotel-category">{hotel.hotel_stars && hotel.hotel_stars>0 ? '酒店星级 '+hotel.hotel_stars : '星级未取得'}{scoreLabel&&<span>{scoreLabel}</span>}</div>

@@ -2,6 +2,10 @@ import {test,expect} from '@playwright/test';
 import {searchFixture,quotesFixture} from '../src/test/fixtures';
 
 test.beforeEach(async({page})=>{
+  await page.route('**/*',route=>{
+    const url=new URL(route.request().url());
+    return url.hostname==='127.0.0.1'&&!url.pathname.startsWith('/api/')?route.continue():route.abort();
+  });
   await page.route('**/api/health',route=>route.fulfill({json:{
     status:'ok',provider:'tuniu',credential_configured:false,web_ready:true,
     today_shanghai:'2026-11-02',
@@ -23,9 +27,11 @@ test('Tuniu is the formal hotel source and unavailable never falls back to Rolli
     }});
   });
   await page.goto('/');
-  await expect(page.getByText('来源：途牛',{exact:true})).toBeVisible();
-  await expect(page.getByText(/途牛多门店召回尚未适配/)).toBeVisible();
-  await expect(page.getByLabel('比较多家餐厅周边住宿')).toHaveCount(0);
+  await expect(page.getByText(/价格来自途牛，搜索价仅供参考/)).toBeVisible();
+  await page.getByText(/更多住宿设置/).click();
+  await expect(page.getByText(/暂不提供跨餐厅门店的周边酒店比较/)).toBeVisible();
+  await expect(page.getByLabel('使用餐饮门店专项工具（可选）')).toHaveCount(0);
+  await page.getByLabel('希望住在哪个地方附近？').fill('广州');
   await page.getByRole('button',{name:'查询房价'}).click();
   await expect(page.getByRole('alert')).toContainText('途牛尚未授权');
   await expect(page.getByText('界面测试住宿')).toHaveCount(0);
@@ -48,6 +54,7 @@ test('Tuniu room reference on mobile cannot open a RollingGo handoff',async({pag
   await page.route('**/api/search',route=>route.fulfill({json:result}));
   await page.route('**/api/hotels/101/quotes',route=>route.fulfill({json:quote}));
   await page.goto('/');
+  await page.getByLabel('希望住在哪个地方附近？').fill('广州');
   await page.getByRole('button',{name:'查询房价'}).click();
   await expect(page.getByText('途牛 · 住宿')).toBeVisible();
   await page.getByRole('button',{name:/查看房型/}).click();
@@ -87,6 +94,7 @@ test('manual page two is requested once and queryId stays out of browser contrac
     await route.fulfill({json:second});
   });
   await page.goto('/');
+  await page.getByLabel('希望住在哪个地方附近？').fill('广州');
   await page.getByRole('button',{name:'查询房价'}).click();
   const button=page.getByRole('button',{name:/手动查看途牛第 2 页/});
   await expect(button).toBeVisible();
@@ -96,4 +104,41 @@ test('manual page two is requested once and queryId stays out of browser contrac
   await expect(page.getByRole('button',{name:/手动查看途牛第/})).toHaveCount(0);
   expect(firstCalls).toBe(1);
   expect(manualCalls).toBe(1);
+});
+
+test('manual page removes a conflicting hotel and frees the third comparison slot',async({page})=>{
+  const first=searchFixture();
+  first.source={id:'tuniu',name:'途牛'};
+  first.request_id='tuniu-e2e-conflict';
+  first.status='partial';
+  first.next_page=2;
+  first.hotels=['木居客栈','青瓦酒店','暖院旅宿','清风民宿'].map((name,index)=>({
+    ...first.hotels[0],id:101+index,name,address:'测试街'+index+'号',
+  }));
+  first.coverage={...first.coverage,returned_count:4,limited:true};
+  const second={...first,hotels:first.hotels.slice(1),current_page:2,next_page:null,
+    coverage:{...first.coverage,returned_count:3,limited:false}};
+  let pages=0;
+  await page.route('**/api/search',route=>route.fulfill({json:first}));
+  await page.route('**/api/search/next',route=>{
+    pages++;
+    return route.fulfill({json:second});
+  });
+  await page.goto('/');
+  await page.getByLabel('希望住在哪个地方附近？').fill('广州');
+  await page.getByRole('button',{name:'查询房价'}).click();
+  for(const hotel of first.hotels.slice(0,3)){
+    await page.getByRole('button',{name:'加入对比：'+hotel.name}).click();
+  }
+  const replacement=page.getByRole('button',{name:'加入对比：清风民宿'});
+  await expect(replacement).toBeDisabled();
+  await page.getByRole('button',{name:/手动查看途牛第 2 页/}).click();
+  await expect(page.getByText(/已自动移出 1 家/)).toBeVisible();
+  await expect(replacement).toBeEnabled();
+  await replacement.click();
+  const dock=page.getByRole('region',{name:'酒店对比快捷栏'});
+  await expect(dock).toContainText('3 / 3');
+  await expect(dock).toContainText('清风民宿');
+  await expect(dock).not.toContainText('木居客栈');
+  expect(pages).toBe(1);
 });

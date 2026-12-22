@@ -4,18 +4,14 @@ from __future__ import annotations
 
 import copy
 import json
-import sys
 from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[2]
-if str(ROOT / "backend") not in sys.path:
-    sys.path.insert(0, str(ROOT / "backend"))
 
 import pytest
 
 from stay_agent.devmode import eval_datasets as ed
 from stay_agent.devmode import eval_review as rv
 
+ROOT = Path(__file__).resolve().parents[2]
 PUBLIC = ROOT / "datasets" / "evaluation"
 
 
@@ -45,7 +41,15 @@ def test_build_queue_covers_every_record(dev_records):
     assert queue[0]["expected_snapshot"] == dev_records[0]["expected"]
 
 
-def test_apply_accept_modify_reject_and_gold(dev_records):
+def test_repeated_review_keeps_prior_signed_gold(dev_records):
+    reviewed, summary = rv.apply_decisions(dev_records, [_decision(dev_records[0]["case_id"], "reject")])
+    assert reviewed[1:] == list(dev_records[1:])
+    assert summary["gold"] == len(dev_records) - 1
+    assert summary["pending"] == len(dev_records) - 1
+
+
+def test_apply_accept_modify_reject_and_gold(generated_requirements):
+    dev_records, _ = generated_requirements
     ids = [r["case_id"] for r in dev_records]
     decisions = [
         _decision(ids[0], "accept"),

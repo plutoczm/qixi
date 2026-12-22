@@ -89,6 +89,10 @@ class TuniuHotel:
     provider: str = SOURCE
 
 
+# Only complete, validated identity fields participate in cross-page checks.
+_HotelIdentity = tuple[int, tuple[str, str, str]]
+
+
 @dataclass(frozen=True)
 class TuniuSearchEvidence:
     request_id: str
@@ -104,6 +108,11 @@ class TuniuSearchEvidence:
     total_pages: int = 1
     data_mode: str = "test"
     provider: str = SOURCE
+    # Request-local only. Keep both sides of a contradiction even when a row
+    # was dropped from the visible page. At most 3 pages of 200 rows each.
+    observed_identities: frozenset[_HotelIdentity] = dataclass_field(
+        default_factory=frozenset, repr=False,
+    )
 
 
 @dataclass(frozen=True)
@@ -257,12 +266,15 @@ def _source_call(tool: str, arguments: dict, callback: Callable | None) -> Mappi
     return result
 
 
-def _parse_search_rows(raw: Mapping, scope: StayScope) -> tuple[tuple[TuniuHotel, ...], int]:
+def _parse_search_rows(
+    raw: Mapping, scope: StayScope,
+) -> tuple[tuple[TuniuHotel, ...], int, frozenset[_HotelIdentity]]:
     records = raw.get("hotels")
     if not isinstance(records, list) or len(records) > 200:
         raise TuniuFailure("INVALID_RESPONSE")
     seen: dict[int, TuniuHotel] = {}
     conflicted: set[int] = set()
+    identities: set[_HotelIdentity] = set()
     excluded = 0
     for item in records:
         if not isinstance(item, Mapping):
@@ -275,6 +287,7 @@ def _parse_search_rows(raw: Mapping, scope: StayScope) -> tuple[tuple[TuniuHotel
         if hotel_id is None or name is None or address is None or origin_city != scope.city:
             excluded += 1
             continue
+        identities.add((hotel_id, (name, address, origin_city)))
         hotel = TuniuHotel(
             hotel_id=hotel_id, name=name, address=address, city=origin_city,
             lowest_reference_fen=_yuan_to_fen(item.get("lowestPrice")),
@@ -287,7 +300,7 @@ def _parse_search_rows(raw: Mapping, scope: StayScope) -> tuple[tuple[TuniuHotel
             continue
         seen[hotel_id] = hotel
     hotels = tuple(hotel for ident, hotel in seen.items() if ident not in conflicted)
-    return hotels, excluded + len(conflicted)
+    return hotels, excluded + len(conflicted), frozenset(identities)
 
 
 def _total_pages(raw: Mapping) -> int:
@@ -350,7 +363,7 @@ class TuniuProvider:
         if ("currentPageNum" in raw and
             (type(raw["currentPageNum"]) is not int or raw["currentPageNum"] != 1)):
             raise TuniuFailure("INVALID_RESPONSE")
-        all_hotels, excluded = _parse_search_rows(raw, scope)
+        all_hotels, excluded, identities = _parse_search_rows(raw, scope)
         total_pages = _total_pages(raw)
         query_id = _query_id(raw.get("queryId"))
         limited = len(all_hotels) > scope.limit or total_pages > 1
@@ -361,7 +374,7 @@ class TuniuProvider:
             observed_at=datetime.now(timezone.utc).isoformat(),
             hotels=hotels, status=status, limited=limited,
             excluded_count=excluded, query_id=query_id,
-            current_page=1, total_pages=total_pages,
+            current_page=1, total_pages=total_pages, observed_identities=identities,
         )
 
     def page(self, search: TuniuSearchEvidence, *, page_num: int) -> TuniuSearchEvidence:
@@ -388,7 +401,7 @@ class TuniuProvider:
                 and "cityName" in raw["cityInfo"]
                 and _text(raw["cityInfo"].get("cityName"), 40) != search.scope.city):
             raise TuniuFailure("CONTEXT_MISMATCH")
-        hotels, excluded = _parse_search_rows(raw, search.scope)
+        hotels, excluded, identities = _parse_search_rows(raw, search.scope)
         return TuniuSearchEvidence(
             request_id=search.request_id, scope=search.scope,
             observed_at=datetime.now(timezone.utc).isoformat(),
@@ -396,7 +409,7 @@ class TuniuProvider:
             status="partial" if excluded or page_num < page_total else "complete",
             limited=page_num < page_total,
             query_id=search.query_id, current_page=page_num,
-            total_pages=page_total,
+            total_pages=page_total, observed_identities=search.observed_identities | identities,
         )
 
     def detail(

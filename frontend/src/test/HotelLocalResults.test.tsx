@@ -99,4 +99,25 @@ describe('hotel result local-only sorting and filters',()=>{
   expect(names()).toEqual(['榕荫民宿','暖院旅宿','清风民宿','木居客栈']);
   expect(screen.getByText('显示 4 / 6 家')).toBeInTheDocument();
  });
+ it('releases comparison slots when a later source page withdraws a hotel, not when filtering',()=>{
+  const {result,hotels}=setup();
+  const {rerender}=render(<HotelResults result={result} multi={null} hotels={hotels}/>);
+  for(const hotel of hotels.slice(0,3)){
+    fireEvent.click(screen.getByRole('button',{name:'加入对比：'+hotel.name}));
+  }
+  expect(screen.getByRole('button',{name:'加入对比：清风民宿'})).toBeDisabled();
+  const updated=hotels.slice(1);
+  rerender(<HotelResults result={{...result,hotels:updated}} multi={null} hotels={updated}/>);
+  const replacement=screen.getByRole('button',{name:'加入对比：清风民宿'});
+  expect(replacement).toBeEnabled();
+  expect(screen.getByText(/已自动移出 1 家/)).toBeInTheDocument();
+  fireEvent.click(replacement);
+  const dock=screen.getByRole('region',{name:'酒店对比快捷栏'});
+  expect(within(dock).getByText('3 / 3')).toBeInTheDocument();
+  expect(within(dock).getByText('清风民宿')).toBeInTheDocument();
+  expect(screen.queryByText(/已自动移出/)).toBeNull();
+  rerender(<HotelResults result={result} multi={null} hotels={hotels}/>);
+  expect(within(dock).queryByText('木居客栈')).toBeNull();
+  expect(vi.mocked(hotelQuotes)).not.toHaveBeenCalled();
+ });
 });

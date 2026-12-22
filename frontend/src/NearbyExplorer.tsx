@@ -1,5 +1,6 @@
 import HotelResults from './HotelResults';
 import NearbyIdentityPanel from './NearbyIdentityPanel';
+import NearbyPinMap from './NearbyPinMap';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {exploreNearby,exploreParallelNearby,resolveNearby,walkNearby,searchHotels,parallelSearchHotels,cancelParallelSearch} from './api';
 import ParallelHotelResults from './ParallelHotelResults';
@@ -55,6 +56,7 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
   },[nearby]);
   const [sort,setSort]=useState<NearbySort>('distance');
   const [verifiedOnly,setVerifiedOnly]=useState(false);
+  const [pinFocus,setPinFocus]=useState<string|null>(null);
   const active=useRef<AbortController|null>(null);
   const generation=useRef(0);
   const rankingContext=Date.now()<expiresAt?(nearby?.context_id??''):'';
@@ -295,6 +297,7 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
         {found.length===0&&<p className="nearby-neutral">{verifiedOnly
           ?'本次没有已经核实步行距离≤1500米的酒店。未核实的酒店不等于超标；请取消该筛选后逐家点击路线核验。'
           :'当前范围没有可核实的地图酒店地点，不代表整个区域没有酒店或房间。'}</p>}
+        {displayed.length>0&&<NearbyPinMap hotels={displayed} activeId={pinFocus} onHover={setPinFocus}/>}
         <div className="nearby-hotel-list">
           {displayed.map((point,index)=>{
             const supplier=point.source_match==='matched'&&point.source_hotel_id!==null?linked.get(point.source_hotel_id):undefined;
@@ -302,7 +305,7 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
             const validWalk=nearbyWalkMetres(point,walks,rankingContext,nearby.provider);
             const review=nearbyGuestReview(point);
             const used=walkAttempts.includes(point.id);
-            return <article className="nearby-hotel-row" key={point.id}>
+            return <article className={'nearby-hotel-row'+(pinFocus===point.id?' is-pin-active':'')} key={point.id} onMouseEnter={()=>setPinFocus(point.id)} onMouseLeave={()=>setPinFocus(null)}>
               <div className="nearby-hotel-rank" aria-label={'当前参考排序序号 '+(index+1)}>{String(index+1).padStart(2,'0')}</div>
               <div className="nearby-hotel-main">
                 <strong>{point.name}</strong>

@@ -37,25 +37,28 @@ def _free_port() -> int:
 
 
 def main(argv: list[str]) -> int:
-    if not (DIST / "index.html").exists():
-        print(f"[browser-e2e] 缺少已构建产物：{DIST / 'index.html'}", file=sys.stderr)
+    showcase = argv == ["showcase.spec.ts"]
+    dist = FRONTEND / "showcase" / "dist" if showcase else DIST
+    if not (dist / "index.html").exists():
+        print(f"[browser-e2e] 缺少已构建产物：{dist / 'index.html'}", file=sys.stderr)
         return 2
 
     port = _free_port()
-    handler = functools.partial(_Quiet, directory=str(DIST))
+    handler = functools.partial(_Quiet, directory=str(dist))
     server = http.server.ThreadingHTTPServer(("127.0.0.1", port), handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     base_url = f"http://127.0.0.1:{port}"
 
     env = dict(os.environ)
+    env["XUNQI_SHOWCASE_TEST"] = "1" if showcase else "0"
     env["XUNQI_TEST_BASE_URL"] = base_url
     # 明确不把个人运行目录/个人服务带进浏览器测试。
     env.pop("XUNQI_OPEN_MODE", None)
     env.pop("XUNQI_DEV_UNLOCK", None)
 
     playwright_args = ["run", "test:e2e", "--"] + argv
-    print(f"[browser-e2e] static server {base_url} -> {DIST}")
+    print(f"[browser-e2e] static server {base_url} -> {dist}")
     print(f"[browser-e2e] {' '.join([NPM] + playwright_args)}")
     try:
         completed = subprocess.run(

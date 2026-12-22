@@ -59,8 +59,18 @@ def test_requirement_dedup_and_no_split_leakage(requirement_rows):
     assert dev_families.isdisjoint(test_families), "semantic family leaked across split"
 
 
-def test_requirement_is_provisional_synthetic_not_gold(requirement_rows):
+def test_signed_requirement_assets_retain_review_metadata(requirement_rows):
     dev, test = requirement_rows
+    for row in (*dev, *test):
+        assert row["origin"] == "synthetic"
+        assert row["data_mode"] == "synthetic"
+        assert row["review_status"] == "human_reviewed"
+        assert row["reviewed_by"].strip() and row["reviewed_at"].strip()
+
+
+def test_requirement_is_provisional_synthetic_not_gold(generated_requirements):
+    dev, test = generated_requirements
+    assert (len(dev), len(test)) == (100, 50)
     for row in (*dev, *test):
         assert row["origin"] == "synthetic"
         assert row["data_mode"] == "synthetic"

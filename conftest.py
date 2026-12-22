@@ -27,6 +27,7 @@ from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys as _sys
 import tempfile
 
 import pytest
@@ -58,8 +59,6 @@ os.environ.pop("XUNQI_DEV_UNLOCK", None)
 # create_app()/ConversationService()/the tuniu budget ledger resolve into the
 # throwaway temp dir.  Importing stay_agent.main here is inert because
 # XUNQI_SKIP_DEFAULT_APP is already set.
-import sys as _sys
-
 if str(REPO_ROOT / "backend") not in _sys.path:
     _sys.path.insert(0, str(REPO_ROOT / "backend"))
 
@@ -196,3 +195,17 @@ def _offline_isolation_lifecycle():
     socket.getaddrinfo = _real_getaddrinfo
     subprocess.Popen = _real_popen
     shutil.rmtree(_ISOLATED_RUNTIME, ignore_errors=True)
+
+
+@pytest.fixture
+def generated_requirements(tmp_path, monkeypatch):
+    """Build fresh EV2 templates without overwriting the signed EV5 assets."""
+    from scripts.evaluation import build_local_eval_sets as builder
+    from stay_agent.devmode.eval_datasets import load_dataset
+
+    monkeypatch.setattr(builder, "PUBLIC", tmp_path)
+    builder.build_requirement()
+    return tuple(
+        load_dataset("requirement", tmp_path / f"requirement.{split}.jsonl", allowed_root=tmp_path)
+        for split in ("dev", "test")
+    )

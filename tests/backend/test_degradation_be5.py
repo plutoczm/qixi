@@ -13,6 +13,11 @@ from stay_agent.multi_source import (
 )
 
 
+@pytest.fixture(autouse=True)
+def fixed_search_date(monkeypatch):
+    monkeypatch.setattr("stay_agent.contracts.china_today", lambda: date(2026, 12, 20))
+
+
 def query() -> SearchInput:
     return SearchInput(place="上海", check_in=date(2026, 12, 20), check_out=date(2026, 12, 21))
 

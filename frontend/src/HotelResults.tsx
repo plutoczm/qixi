@@ -22,14 +22,22 @@ export default function HotelResults({result,multi,hotels,offline=false,onQuote,
   parallelOperationId?:string;
 }) {
   const fieldId=useId();
-  const [selectedIds,setSelectedIds]=useState<number[]>([]);
+  const [{ids:selectedIds,removed},setSelection]=useState<{ids:number[];removed:number}>({ids:[],removed:0});
+  const clearSelection=()=>setSelection({ids:[],removed:0});
   const [sort,setSort]=useState<HotelLocalSort>('source');
   const [localFilters,setLocalFilters]=useState(emptyHotelLocalFilters);
   const {keyword,maxPrice}=filterView?.value??localFilters;
   const setFilters=filterView?.onChange??setLocalFilters;
   // A different supplier request is not the same set of candidates.
   // Revisions of one request (paging/continued recall) intentionally preserve local choices.
-  useEffect(()=>{setSelectedIds([]);setSort('source');setLocalFilters(emptyHotelLocalFilters);},[result.request_id]);
+  useEffect(()=>{setSelection({ids:[],removed:0});setSort('source');setLocalFilters(emptyHotelLocalFilters);},[result.request_id]);
+  // Only a change in source membership frees a slot. Local filters must not.
+  useEffect(()=>{
+    setSelection(previous=>{
+      const ids=previous.ids.filter(id=>hotels.some(hotel=>hotel.id===id));
+      return ids.length===previous.ids.length ? previous : {ids,removed:previous.ids.length-ids.length};
+    });
+  },[hotels]);
   const rootRef=useRef<HTMLElement>(null);
   const gridRef=useRef<HTMLDivElement>(null);
   const priceLimit=parseHotelLocalPrice(maxPrice);
@@ -50,10 +58,11 @@ export default function HotelResults({result,multi,hotels,offline=false,onQuote,
     target.scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});
     target.focus({preventScroll:true});
   };
-  const toggle=(id:number)=>setSelectedIds(previous=>{
-    if(previous.includes(id))return previous.filter(value=>value!==id);
-    if(previous.length>=3||!hotels.some(hotel=>hotel.id===id))return previous;
-    return [...previous,id];
+  const toggle=(id:number)=>setSelection(previous=>{
+    const {ids}=previous;
+    if(ids.includes(id))return {ids:ids.filter(value=>value!==id),removed:0};
+    if(ids.length>=3||!hotels.some(hotel=>hotel.id===id))return previous;
+    return {ids:[...ids,id],removed:0};
   });
 
   return <section className={'candidate-results'+(selected.length?' has-selection':'')} aria-label="同轮酒店参考候选" ref={rootRef}>
@@ -62,11 +71,14 @@ export default function HotelResults({result,multi,hotels,offline=false,onQuote,
         <h3>对比你喜欢的酒店</h3>
         <p>选中酒店卡片上的“加入对比”，最多比较3家。{offline?'这里展示的是演示价格，不是实时房价。':'仅比较当前参考价格与位置，不会自动刷新价格。'}</p>
       </div>
-      <p role="status">已选 {selected.length}/3 家{selected.length===1?' · 再选一家即可对比':selected.length===3?' · 已达上限':''}</p>
+      <p role="status" aria-atomic="true">
+        已选 {selected.length}/3 家{selected.length===1?' · 再选一家即可对比':selected.length===3?' · 已达上限':''}
+        {removed>0&&<span> · 来源结果已更新，已自动移出 {removed} 家，可重新选择。</span>}
+      </p>
     </div>
     <CandidateComparison
       items={selected.map(hotel=>({hotel,observedAt:observedAt(hotel.id)}))}
-      onClear={()=>setSelectedIds([])}
+      onClear={clearSelection}
       onRemove={id=>toggle(id)}
       isTest={result.data_mode==='test'}
       offline={offline}
@@ -114,10 +126,10 @@ export default function HotelResults({result,multi,hotels,offline=false,onQuote,
         }:undefined}
         offline={offline}
         compareSelected={selectedIds.includes(hotel.id)}
-        compareDisabled={selectedIds.length>=3&&!selectedIds.includes(hotel.id)}
+        compareDisabled={selected.length>=3&&!selectedIds.includes(hotel.id)}
         onCompareToggle={()=>toggle(hotel.id)}
       />
     </div>)}</div>
-    {selected.length>0&&<ComparisonDock items={selected} onClear={()=>setSelectedIds([])} onRemove={id=>toggle(id)} onView={viewComparison}/>}
+    {selected.length>0&&<ComparisonDock items={selected} onClear={clearSelection} onRemove={id=>toggle(id)} onView={viewComparison}/>}
   </section>;
 }

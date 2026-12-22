@@ -1,18 +1,41 @@
-<div align="center">
-  <h1>寻栖</h1>
-  <p><strong>按目的地找住处，从参考房价看到返程交通。</strong></p>
-  <p>Windows 本机应用 · 中国大陆酒店参考查询</p>
-</div>
+# 寻栖 · 多源住宿决策系统
 
-![寻栖首页，左侧是住宿搜索入口，右侧是暖色山水插画](assets/readme/home.png)
+**[在线体验 ↗](https://plutoczm.github.io/qixi/)**　·　[后端实现](#后端工程)　·　[模型评测](#模型评测)　·　[本机运行](#快速开始)　·　[验证](#开发与验证)
 
-[界面预览](#界面预览) · [快速开始](#快速开始) · [接入实际服务](#接入实际服务) · [后端工程](#后端工程) · [按阶段继续开发](#按阶段继续开发) · [开发与验证](#开发与验证)
+输入目的地、入住日期与预算，比较多家来源的酒店、房型和返程路线。寻栖用 **FastAPI + SQLite** 管理查询和会话，**DeepSeek** 辅助提取条件，**React + TypeScript** 展示每条推荐的依据。支持 Windows 本机使用，价格和交通费用供参考，最终预订由用户在原平台完成。
 
-## 项目定位
+### 30 秒体验
 
-寻栖是本人使用的 Windows 本地住宿参考查询应用，不是公共酒店平台。当前继续使用 FastAPI + SQLite 的模块化单体；模型负责辅助整理条件，酒店、报价与交通由各自来源提供，规则和人工确认约束最终展示。
+1. [打开广州演示](https://plutoczm.github.io/qixi/)，点击「查步行路线」，观察同档候选按距离重新排序。
+2. 选择「模拟途牛超时」，查看其他来源保留的结果。拖动预算，观察缺少报价的候选如何标记。
+3. 点击酒店或地图价格，查看对应房型与判断依据。
 
-**2026-12-03 新增方向：把后端做扎实，不扩展高并发或多用户场景。** 每日 MCP/模型额度有限，本轮工程验证默认使用合成数据与临时数据库，新增真实请求为 0。后端加固与收尾已结项；2026-12-04 新增 EV1–EV4 评测专项，执行位置见 [当前进度](docs/progress.md)。本次仅安排专项计划，已完成能力以实际代码、测试及证据为准。
+网页复用[正式推荐排序函数](frontend/src/parallelRecommendations.ts)，在浏览器内使用合成数据。无需登录或密钥，不运行在线模型，不调用酒店、地图或网约车服务。本机版支持配置上述服务。
+
+### 后端实现速览
+
+| 运行场景 | 实现与源码 |
+| --- | --- |
+| 单个上游长时间无响应 | [线程池并行调度](backend/stay_agent/multi_source.py)设置统一截止时间，按来源区分超时、无结果和成功 |
+| 重复提交或新条件先返回 | [请求指纹与操作 ID](backend/stay_agent/conversation.py)识别重复提交，[SQLite 条件更新](backend/stay_agent/conversation_store.py)核对任务代次和会话版本 |
+| 第三方接口有每日限额 | [持久化额度账本](backend/stay_agent/providers/data/request_quota.py)在请求前通过事务预占额度，重启后保留计数 |
+| 模型误改已确认条件 | [Pydantic 校验与原文核对](backend/stay_agent/model_output.py)限制可变更字段及其依据 |
+
+### 模型评测
+
+[150 条合成需求](datasets/evaluation)按语义场景分为开发集 100 条、冻结测试集 50 条。下表来自 2026-12-04 的 DeepSeek 单轮真实推理测试，50 次调用中 49 次返回有效结果。另有 50 条合成工作流案例，独立评测故障处理。
+
+| 冻结测试集指标 | 结果 | 统计口径 |
+| --- | ---: | --- |
+| 入住及退房日期匹配率 | **98.00%** | 49 / 50，两字段均匹配，含应留空的退房日期，调用失败计为未匹配 |
+| 字段抽取精确率 | **89.84%** | 有效输出中正确字段 230 / 预测字段 256 |
+| 字段抽取召回率 | **86.14%** | 有效输出中正确字段 230 / 参考字段 267 |
+| 字段抽取 Micro-F1 | **87.95%** | 汇总有效输出的字段级 TP、FP、FN 后计算 |
+| 全条件匹配率 | **26.53%** | 13 / 49，每个条件均匹配且无多余字段 |
+
+日期指标按留存报告与已复核标注重新比对。字段得分与整条需求完全正确的比例分别统计，结果仅描述这批测试样本。[评分代码](backend/stay_agent/devmode/eval_metrics.py) · [在线查看](https://plutoczm.github.io/qixi/#eval)
+
+![寻栖本机版首页](assets/readme/home.png)
 
 ## 界面预览
 
@@ -21,6 +44,8 @@
 输入城市、地标或具体门店，设置日期、人数和预算。道旅、途牛和飞猪结果按来源独立展示，推荐列出优先核对的理由。支持的来源可展开房型，核对入住人数、费用和取消规则。
 
 ![三家住宿来源的演示候选及各自的推荐理由](assets/readme/recommendations.png)
+
+途牛手动翻页沿用首次参考价。若同一编号对应多个名址，或同一名址对应多个编号，本次查询会持续排除冲突酒店。已选酒店被来源撤回时，对比栏会释放名额并提示；仅在本地筛选中隐藏的酒店仍保留选择。
 
 ### 在酒店卡片上查返程交通
 
@@ -90,7 +115,7 @@ npm.cmd install --prefix runtime/vendor/flyai-cli --no-save --no-package-lock @f
 
 ## 后端工程
 
-现有代码已经包含后端接口、SQLite 会话、版本保护、多源并行查询与来源级资源限制。下面列的是后端加固及收尾后的代码职责，不是高并发性能声明；新增评测专项尚待实施。
+现有代码已经包含后端接口、SQLite 会话、版本保护、多源并行查询与来源级资源限制。下面列的是后端加固及收尾后的代码职责，不是高并发性能声明；离线评测与真实推理结果分开记录。
 
 | 层次/能力 | 当前入口 | 边界 |
 | --- | --- | --- |
@@ -103,16 +128,10 @@ npm.cmd install --prefix runtime/vendor/flyai-cli --no-save --no-package-lock @f
 
 本轮不迁库、不增加 Redis/消息队列/微服务/多用户鉴权。重点是分层、接口契约、事务、任务幂等与取消、原始调用额度、可观测性和可复现测试。开发者策略编辑不自动代表策略已经驱动正式业务，补偿台账也不等于实际回滚。
 
-## 按阶段继续开发
+<details>
+<summary>后端与评测专项的历史验收记录</summary>
 
-在 dsh 中把包含 `AGENTS.md` 的项目根目录打开为工作区（本机为 `D:/Projects/寻栖`）。每个新会话使用下面同一句指令；无需复制历史聊天或手工指定下一编号：
-
-```text
-先读取 AGENTS.md 和其中指定的项目文档，按 docs/progress.md 的 current_backend_phase/current_step 继续。
-本会话只完成当前一个 EV 评测阶段，按顺序实施、离线验收并更新实际能力说明；不重做已结项的 BE1–BE6。
-不调用真实 MCP/地图/模型，不启动或修改既有采集任务，不做高并发改造；已有合法评测数据只读复制到隔离目录。
-如阶段未完成，保留当前阶段记录和准确指针；完成后清空本阶段过程与验收记录，将下一阶段置为 ready 并停止。
-```
+以下是各阶段验收时的快照。EV1–EV4 完成后的真实模型评测见页首，当前执行状态见[项目进度](docs/progress.md)。
 
 | 已验收后端阶段 | 重点 | 串行步骤 |
 | --- | --- | --- |
@@ -129,18 +148,6 @@ npm.cmd install --prefix runtime/vendor/flyai-cli --no-save --no-package-lock @f
 | EV2（已验收） | 三类评测数据集建设（见下） | S12.52–S12.54 |
 | EV3（已验收） | 离线执行器、指标与版本对比（见下） | S12.55–S12.57 |
 | EV4（已验收） | 开发者评测工作台、回归与报告（见下） | S12.58–S12.60 |
-
-本轮初始入口为 EV1 / S12.49，沿用 current_backend_phase 作为统一专项字段。评测目标为 150 条需求理解参考案例（不等于真实 LLM 运行）、50 条合成工作流案例，以及对已有真实供应商观察的离线审计与清洗；192 条仅为另行授权后可考虑的采集目标，不是本轮的真实调用授权。旧采集经 EV1 审计为 30 行真实留存（0 重复，可评分报价 0 条，无 `distance_m`、无逐来源 `source_status`），详见 `runtime/evaluation/ev1_audit/`；现有 evaluator 是规则解析和合成/历史夹具，不是实测模型准确率。
-
-执行位置以 [当前阶段进度](docs/progress.md) 为准。阶段目标、动作和验收见 [运行计划](docs/plan_runtime.md) 与 [规格](docs/spec.md)。旧编号留在计划中；progress 不保存已结束阶段的过程和验收行，凭 last_accepted_step 继续，不重跑历史步骤。
-
-“一会话一个阶段”是执行边界，不是允许虚报完成：中断时下个会话接着做，不能跳步。未执行的测试、已知失败、外部依赖和本阶段新增真实请求数写入当前阶段记录；阶段切换时只保留影响下一阶段的未解决事项和必要证据路径。最终完成时清空记录，仅保留结项指针。
-
-## 评测口径（当前与规划）
-
-现有入口为 `backend/stay_agent/devmode/evaluation.py`、`collection.py`、`scripts/dev_workflow_eval.py` 和 DeveloperConsole。既有采集器 `scripts/live_eval_collect.py` 涉及真实供应商，不属于默认离线流程，本轮禁止运行。现有 evaluator 对空报价、缺距离和部分来源有合成默认值，历史回放的可信度待 EV1 审计及 EV3 修正；不要直接把旧输出用作真实准确率或推荐质量。
-
-EV1–EV4 将分开建设需求理解参考标注、历史观察和合成工作流，按模式及数据集版本报告字段/结构化/多轮、检索/推荐证据、工具/终态等指标，缺真值或分母为零显示 N/A；真实 LLM 未获授权时显示未运行。公开样本仅使用合法合成数据，真实供应商观察与敏感报告留在本机。未来新入口、实际指标、数据规模、报告路径及复现命令由各阶段验收后更新，不提前宣称已实现。
 
 ### EV1（数据审计、规范和隔离基线）已验收
 
@@ -169,7 +176,27 @@ EV1–EV4 将分开建设需求理解参考标注、历史观察和合成工作�
 - **测试与回归（S12.59）**：新增 `tests/backend/test_eval_reports_ev4.py` 8 项（列表/详情/JSON+CSV 导出/非法格式 422/用户模式 404/损坏报告/非法 id 与路径穿越拒绝/可比与不可比 422）；`frontend/src/test/DeveloperConsole.test.tsx` 3 项组件测试；`frontend/e2e/eval-console.spec.ts` 3 项离线浏览器用例（全部 `/api/*` 由浏览器侧伪造）。新增数据/评测资产门 `scripts/evaluation/check_eval_assets.py`（严格加载 150 需求 + 50 工作流 + 可选 30 回放，校验清单/版本/split 隔离）已接入 `scripts/run_offline_regression.py`，八道门扩展为**九道门**（后端测试 / 前端测试 / 前端构建 / 浏览器离线端到端(7 spec) / 数据评测资产 / 原生窗口探测 / 文档 / 架构 / 接口契约），原门禁未移除；原 33 条旧 E2E 债务仍如实标注、不冒充通过。
 - **数据规模与口径（S12.60）**：需求理解 150（dev 100 / test 50，八类配额）、合成工作流 50、历史回放清洗 30 行；指标按数据集/版本/split/模式分别统计、分母 0 记 N/A；标注均 `provisional`（人工复核未完成）、真实 LLM 未授权显示 `not_run`、真实供应商留存样本仅 30 行且不含可评分报价。真实数据与报告留在本机 `runtime/evaluation/`（Git 忽略），公开仓库仅含合成基准与规范。证据见 `runtime/evaluation/ev4_audit/EV4_ACCEPTANCE.md`。本阶段新增真实请求 **0**。
 
+### EV5 真实评测扩展（2026-12-04 历史记录）
+
+- `scripts/evaluation/review_eval_sets.py` 管理标注审核，开发集与测试集均登记为 `human_reviewed`。当时的测试报告限制说明仍有旧的 provisional 提示，本次逐条核对了 50 条测试记录中的参考字段，均与审核后的规范化标注一致。
+- `backend/stay_agent/devmode/eval_real_model.py` 通过显式授权和调用上限控制真实推理。开发集审核后重跑的 Micro-F1 为 0.9250，冻结测试集为 0.8795，测试集有效输出的 JSON 解析和结构校验均为 49 / 49。原始结果仅保存在本机。
+- 供应商观察单独统计，2026-12-04 留存 48 条。采集脚本 `scripts/live_eval_collect.py` 使用独立的本地配置与上限，网页演示不触发采集。
+
+</details>
+
 ## 开发与验证
+
+### GitHub Pages 交互演示
+
+本机完成前端依赖安装后，在仓库根目录运行以下命令。静态产物位于 `frontend/showcase/dist/`，独立于桌面版构建。公开站点仅发布该目录的内容，由 `gh-pages` 分支根目录提供。
+
+```bat
+npm.cmd run build:showcase --prefix frontend
+python -X utf8 scripts/run_browser_e2e.py showcase.spec.ts
+python -m http.server 4177 --bind 127.0.0.1 --directory frontend/showcase/dist
+```
+
+### 本机应用
 
 | 路径 | 内容 |
 | --- | --- |
@@ -192,13 +219,13 @@ BE1–BE6 已完成离线回归入口、后端分层、SQLite 数据生命周期
 python -X utf8 scripts/run_offline_regression.py
 ```
 
-它依次运行后端测试、前端测试与构建、浏览器离线端到端（7 个维护中离线 spec）、数据/评测资产校验、原生窗口探测、三项静态校验（共九道 gate），任一失败即整体失败；等价拆分命令如下（`not live` 仅排除标记用例，断网/断 CLI 由 conftest 保证，不由标记筛选保证）：
+它依次运行后端测试、前端测试与构建、浏览器离线端到端（8 个维护中离线 spec）、数据/评测资产校验、原生窗口探测、三项静态校验（共九道 gate），任一失败即整体失败；等价拆分命令如下（`not live` 仅排除标记用例，断网/断 CLI 由 conftest 保证，不由标记筛选保证）：
 
 ```powershell
 python -X utf8 -m pytest -q -m "not live"
 npm.cmd test --prefix frontend
 npm.cmd run build --prefix frontend
-python -X utf8 scripts/run_browser_e2e.py
+python -X utf8 scripts/run_browser_e2e.py offline-full-path.spec.ts travel.spec.ts card-walk-ranking.spec.ts nearby-ui.spec.ts r107-destination.spec.ts r114-manual-identity.spec.ts eval-console.spec.ts tuniu-default.spec.ts
 python -X utf8 scripts/evaluation/check_eval_assets.py
 python -X utf8 scripts/check_desktop_probe.py
 python -X utf8 scripts/check_docs.py
@@ -208,15 +235,8 @@ python -X utf8 scripts/export_web_contract.py --check
 
 前后端联调与浏览器验证使用临时运行目录和合成响应，不直接连接正在使用的个人服务。低规模任务竞争和本机耗时仅证明对应条件下的正确性与响应情况，不用于宣称真实供应商吞吐量。真实供应商探针/数据采集另行取得原始 HTTP 预算授权，不纳入默认测试命令。
 
-验证分四类且互不替代，不得混淆覆盖范围：① **浏览器离线端到端**（Playwright 对构建产物，所有 `/api/*` 由浏览器侧伪造，只验证前端交互）；② **后端接口/集成测试**（真实 FastAPI 装配、进程内 TestClient、合成适配器与临时库，无真实上游 HTTP）；③ **原生窗口探测**（`scripts/app_window.py` 用 pywebview 起真实窗口并销毁，验证启动/退出与设置隔离）；④ **正式 EXE 启动/退出验收**——已可执行并可复现：`scripts/check_exe_launch.py` 启动打包产物 `dist/windows/寻栖.exe`（隔离 `XUNQI_RUNTIME_DIR`），轮询 `/api/health` 至就绪，再由 `寻栖.exe --quit` 触发优雅退出并确认端口释放；2026-12-04 本轮执行 **PASS**（health 1.84s、检出 pythonw 窗口、exe 正常退出、端口释放、无强杀）。小结：`frontend/e2e` 内 12 个旧 spec（branch-walk / candidate-compare / map-first / named-hotel / natural-query / price-web / r68 / r70 / r73 / recall / recall-continuation / tuniu-default）针对已移除或改名的控件编写，属 spec 重写债务，未纳入门禁，也不以①②③④声称覆盖。开发者评测工作台另由 `frontend/e2e/eval-console.spec.ts` 3 项离线用例、`tests/backend/test_eval_reports_ev4.py` 8 项接口测试与 `frontend/src/test/DeveloperConsole.test.tsx` 3 项组件测试覆盖。
+验证分四类且互不替代，不得混淆覆盖范围：① **浏览器离线端到端**（Playwright 对构建产物，所有 `/api/*` 由浏览器侧伪造，只验证前端交互）；② **后端接口/集成测试**（真实 FastAPI 装配、进程内 TestClient、合成适配器与临时库，无真实上游 HTTP）；③ **原生窗口探测**（`scripts/app_window.py` 用 pywebview 起真实窗口并销毁，验证启动/退出与设置隔离）；④ **正式 EXE 启动/退出验收**——已可执行并可复现：`scripts/check_exe_launch.py` 启动打包产物 `dist/windows/寻栖.exe`（隔离 `XUNQI_RUNTIME_DIR`），轮询 `/api/health` 至就绪，再由 `寻栖.exe --quit` 触发优雅退出并确认端口释放；2026-12-04 本轮执行 **PASS**（health 1.84s、检出 pythonw 窗口、exe 正常退出、端口释放、无强杀）。本次修复 `tuniu-default.spec.ts` 的 3 项原有验证，新增翻页撤回候选后对比名额恢复的浏览器验证，已纳入离线门禁。小结：`frontend/e2e` 内 11 个旧 spec（branch-walk / candidate-compare / map-first / named-hotel / natural-query / price-web / r68 / r70 / r73 / recall / recall-continuation）针对已移除或改名的控件编写，属 spec 重写债务，未纳入门禁，也不以①②③④声称覆盖。开发者评测工作台另由 `frontend/e2e/eval-console.spec.ts` 3 项离线用例、`tests/backend/test_eval_reports_ev4.py` 8 项接口测试与 `frontend/src/test/DeveloperConsole.test.tsx` 3 项组件测试覆盖。
 
 [项目规格](docs/spec.md) · [计划基线](docs/plan_baseline.md) · [运行计划](docs/plan_runtime.md) · [当前进度](docs/progress.md)
 
 `$grill-me` 是项目级显式调用技能，基于 [Matt Pocock 的独立版](https://github.com/mattpocock/skills/blob/62f43a18177be6ec82da242e59ffbc490a4c22ea/skills/productivity/grill-me/SKILL.md)，随附 MIT 许可证。
-
-## 真实评测扩展（另批授权，2026-12-04）
-
-- **供应商观察（B）**：已注册 Windows 计划任务 `Xunqi LiveEval Daily`（每日 07:30，脚本 `scripts/live_eval_daily.ps1`），按 `runtime/live-eval/collect_config.json` 上限（target 192、caps rollinggo/tuniu/flyai=30/20/10）每日自动采集当日入住日的变体。当前 **48 / 192**：第 1 轮 appended 18（30→48），第 2 轮同日 appended 0（同一天只有 18 个变体，需逐日推进）；整库规则自评 recall_coverage 0.6701（非真实 LLM）。日志 `runtime/live-eval/dataset/daily_collect.log`。
-- **真实 LLM 评测（C）**：`backend/stay_agent/devmode/eval_real_model.py` + `scripts/evaluation/run_offline_eval.py --mode real`（需 `XUNQI_EVAL_REAL_MODEL_AUTHORIZED=1` 与显式 `--max-calls`，按分钟 6 次自节流）。**dev100 + test50 已完成真实调用**：**dev 用签署后 gold 重跑，micro_f1 0.9250 / field_exact 0.8605**（旧未签署版 0.7889 作废）；test micro_f1 0.8795 / field_exact 0.7850；json_parse/schema 均 1.0。报告如实标注真实/单轮/小样本，不是总体准确率。**只消耗 DeepSeek 模型额度，不触碰 rollinggo/tuniu/flyai 供应商或地图 MCP 额度。**
-- **人工审核（D）**：`scripts/evaluation/review_eval_sets.py` 管线；dev 100 与 test 50 已按“原文未陈述就不补默认值”签署为 gold（`review_status=human_reviewed`、`reviewed_by=YG`、`reviewed_at=2026-12-04`）。
-- 详情与限制见 `runtime/evaluation/ev5_report.md`；真实数据/报告在 `runtime/`（Git 忽略），公开仓库仅含合成基准与规范。
