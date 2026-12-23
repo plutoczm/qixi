@@ -3,51 +3,28 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#f8f7f2">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="theme-color" content="#A4703F">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>寻栖 · 住宿决策体验</title>
-  <link rel="icon" href="./assets/favicon-BmEscDcI.ico">
-  <script type="module" crossorigin src="./assets/index-Rd4QmWCa.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-DD7KWBdc.css">
+  <link rel="icon" href="./favicon.ico">
+  <script type="module" crossorigin src="./assets/index-D5AdyXgW.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-EUY9ZRFU.css">
 </head>
 <body>
-<header><div class="frame bar">
-  <a class="logo" href="./"><svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><rect width="36" height="36" rx="11" fill="#12594f"/><path d="M6 19 18 8l12 11M11 17v10h14V17M18 27v-7" stroke="#fff6dd" stroke-width="2.3" stroke-linejoin="round"/><circle cx="26" cy="10" r="3" fill="#ffb26c"/></svg>寻栖<small>XUNQI</small></a>
-  <nav><a href="#stay">选住宿</a><a href="#design">后端设计</a><a href="#eval">模型评测</a></nav>
-  <a class="git" href="https://github.com/plutoczm/qixi" target="_blank" rel="noopener">GitHub ↗</a>
-</div></header>
-<main class="frame">
-  <section class="hero" id="stay">
-    <div class="eyebrow"><i></i> 广州 · 合成数据演示</div>
-    <h1>今晚住哪儿？</h1>
-    <p>挑一处落脚点，也算算回酒店的路。</p>
-    <div id="scenes" role="group" aria-label="切换目的地"></div>
-  </section>
-  <div class="query">
-    <label for="budget">每晚预算 <output id="amount" for="budget"></output></label>
-    <input id="budget" type="range" min="200" max="700" step="10" value="450">
-    <span class="guests">2 位成人 · 1 间 · 1 晚</span>
-    <button id="walk" class="primary" aria-pressed="false">查步行路线 <span>↗</span></button>
+<div id="root"></div>
+<dialog id="guide" aria-label="演示设置与项目说明">
+  <div class="guide-bar">
+    <a href="#design">演示设置</a><a href="#eval">模型评测</a>
+    <a href="https://github.com/plutoczm/qixi" target="_blank" rel="noopener">GitHub ↗</a>
+    <button type="button" id="close-guide" aria-label="关闭项目说明">×</button>
   </div>
-  <div class="heading">
-    <h2 id="title"></h2>
-    <button id="timeout" aria-pressed="false">模拟途牛超时</button>
-  </div>
-  <div class="layout">
-    <div>
-      <div id="status" role="status"></div>
-      <div id="list"></div>
-    </div>
-    <aside>
-      <div id="map"></div>
-      <div id="detail"></div>
-    </aside>
-  </div>
-  <p class="note">本页使用虚构酒店、合成报价和示意路线，所有交互都在浏览器内计算。真实查询需在本机配置服务。</p>
+  <div class="guide-body">
   <section class="engineering" id="design">
     <div class="eyebrow">01 / BACKEND</div>
     <h2>一次查询，如何保留可用结果？</h2>
-    <p>试试上方的「模拟途牛超时」。途牛候选会撤回，其他来源仍能单独查看。网页复用项目的推荐函数，下面是本机后端的实现。</p>
+    <p>在线版使用桌面端界面和合成数据。输入「广州」查房价，或在助手中试试「明天去广州住一晚，1 间房，2 位成人，没有儿童，每晚 400 元」。助手用本地规则演示，不向模型发送输入。</p>
+    <label class="fault"><input type="checkbox" id="timeout"> 模拟途牛超时（下次查询生效）</label>
+    <p>开启后重新查询，观察其他两家如何保留结果。下方链接展示本机后端实现。</p>
     <div class="columns">
       <article><b>01</b><h3>校验模型输出</h3><p>DeepSeek 提取条件，Pydantic 校验字段类型。修改或清空已有条件时，后端检查对应的用户原文。</p><a href="https://github.com/plutoczm/qixi/blob/main/backend/stay_agent/model_output.py">查看字段校验 ↗</a></article>
       <article><b>02</b><h3>并行查询与降级</h3><p>线程池分别执行各来源请求，在统一截止时间内汇总。超时、额度不足和没有结果分别记录。</p><a href="https://github.com/plutoczm/qixi/blob/main/backend/stay_agent/multi_source.py">查看并发调度 ↗</a></article>
@@ -66,7 +43,7 @@
     <a href="https://github.com/plutoczm/qixi/tree/main/datasets/evaluation">查看评测集 ↗</a>
     <a href="https://github.com/plutoczm/qixi/blob/main/backend/stay_agent/devmode/eval_metrics.py">评分实现 ↗</a>
   </section>
-</main>
-<footer class="frame">寻栖 · XUNQI <a href="#stay">回到选住宿 ↑</a></footer>
+  </div>
+</dialog>
 </body>
 </html>
