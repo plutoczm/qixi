@@ -7,14 +7,14 @@
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
   <title>寻栖 · 住宿决策体验</title>
   <link rel="icon" href="./favicon.ico">
-  <script type="module" crossorigin src="./assets/index-D5AdyXgW.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-EUY9ZRFU.css">
+  <script type="module" crossorigin src="./assets/index-5ziCawZ8.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BTPlemej.css">
 </head>
 <body>
 <div id="root"></div>
-<dialog id="guide" aria-label="演示设置与项目说明">
+<dialog id="guide" aria-label="设置与项目说明">
   <div class="guide-bar">
-    <a href="#design">演示设置</a><a href="#eval">模型评测</a>
+    <a href="#design">设置</a><a href="#eval">模型评测</a>
     <a href="https://github.com/plutoczm/qixi" target="_blank" rel="noopener">GitHub ↗</a>
     <button type="button" id="close-guide" aria-label="关闭项目说明">×</button>
   </div>
@@ -22,7 +22,7 @@
   <section class="engineering" id="design">
     <div class="eyebrow">01 / BACKEND</div>
     <h2>一次查询，如何保留可用结果？</h2>
-    <p>在线版使用桌面端界面和合成数据。输入「广州」查房价，或在助手中试试「明天去广州住一晚，1 间房，2 位成人，没有儿童，每晚 400 元」。助手用本地规则演示，不向模型发送输入。</p>
+    <p>输入「广州」查房价，或在助手中试试「明天去广州住一晚，1 间房，2 位成人，没有儿童，每晚 400 元」。助手使用本地规则整理条件。</p>
     <label class="fault"><input type="checkbox" id="timeout"> 模拟途牛超时（下次查询生效）</label>
     <p>开启后重新查询，观察其他两家如何保留结果。下方链接展示本机后端实现。</p>
     <div class="columns">
