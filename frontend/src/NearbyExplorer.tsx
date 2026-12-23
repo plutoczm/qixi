@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import HotelResults from './HotelResults';
 import NearbyIdentityPanel from './NearbyIdentityPanel';
 import NearbyPinMap from './NearbyPinMap';
@@ -226,10 +227,10 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
       </div>
       <div className="nearby-actions">
         <button className="nearby-primary" type="button" onClick={()=>void resolve()} disabled={!!busy||!!nearby}>
-          {busy==='resolve'?'正在识别地点…':import.meta.env.MODE==='showcase'?'1 · 搜索具体地点（演示）':'1 · 搜索具体地点（1 次地图请求）'}
+          {busy==='resolve'?'正在识别地点…':showcase?'1 · 搜索具体地点':'1 · 搜索具体地点（1 次地图请求）'}
         </button>
         {(resolved||nearby)&&<button className="nearby-reset" type="button" disabled={!!busy} onClick={reset}>重新选地点</button>}
-        <small>{import.meta.env.MODE==='showcase'?'仅演示地点确认与路线核对，不向地图服务发送请求。':'仅使用已接入的中国大陆地图来源；不自动查询、不自动选中地点，也不自动关联房价。'}</small>
+        <small>{showcase?'选好地点后，可在地图上查看周边酒店。':'仅使用已接入的中国大陆地图来源；不自动查询、不自动选中地点，也不自动关联房价。'}</small>
       </div>
       {error&&<p className="nearby-error" role="alert">{error}</p>}
       {resolved&&<div className="nearby-choices">
@@ -256,7 +257,7 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
         </div>}
         {sourceSearch&&<p role="status">已取得目的地住宿参考 {sourceSearch.hotels.length} 家；尚未核实与地图同店，继续核对下方地图。</p>}
         {!nearby&&<button className="nearby-primary" type="button" disabled={!selected||!!busy} onClick={()=>void findNearby()}>
-          {busy==='nearby'?'正在找附近酒店…':import.meta.env.MODE==='showcase'?'3 · 查找此地点附近的酒店（演示）':'3 · 查找此地点附近的酒店（1 次地图请求）'}
+          {busy==='nearby'?'正在找附近酒店…':showcase?'3 · 查找此地点附近的酒店':'3 · 查找此地点附近的酒店（1 次地图请求）'}
         </button>}
       </div>}
       {batch&&<ParallelHotelResults key={batch.operation_id} batch={batch} requireWalk walks={recommendationWalks} destination={destination}/>}
@@ -335,7 +336,7 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
             </article>;
           })}
         </div>
-        <p className="nearby-footer-note">高德POI评分不参与住客排序。只有明确许可、人工同店映射和有效评价口径才显示住客评分与评论人数；本机许可登记须人工核实合同，并不构成程序独立法律认证。真实入住人数仍未知；路线、库存及最终含费价必须分别核验。</p>
+        {!showcase&&<p className="nearby-footer-note">高德POI评分不参与住客排序。只有明确许可、人工同店映射和有效评价口径才显示住客评分与评论人数；本机许可登记须人工核实合同，并不构成程序独立法律认证。真实入住人数仍未知；路线、库存及最终含费价必须分别核验。</p>}
       </div>}
     </>}
   </section>;

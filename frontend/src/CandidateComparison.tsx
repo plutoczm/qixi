@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {money,stale,timeText} from './format';
 import type {Hotel} from './types';
 
@@ -45,10 +46,10 @@ export default function CandidateComparison({items,onClear,onRemove,isTest,offli
   ];
   return <section className="candidate-comparison" aria-label="酒店参考候选对比" tabIndex={-1}>
     <div className="candidate-comparison-head">
-      <div><h3>参考候选对比 · {items.length}家</h3><p>同一查询条件下的酒店搜索参考价；仅浏览，不对比可订实付总价或推荐合格最低价。</p></div>
+      <div><h3>参考候选对比 · {items.length}家</h3><p>{showcase?'按相同入住条件比较每晚房价。':'同一查询条件下的酒店搜索参考价；仅浏览，不对比可订实付总价或推荐合格最低价。'}</p></div>
       <button type="button" className="text-button" onClick={onClear}>清空对比</button>
     </div>
-    {(isTest||offline)&&<p className="test-banner">模拟数据 · 本次比较不能作为真实房价证据</p>}
+    {!showcase&&(isTest||offline)&&<p className="test-banner">模拟数据 · 本次比较不能作为真实房价证据</p>}
     <div className="candidate-comparison-scroll" role="region" tabIndex={0} aria-label="横向滚动查看酒店对比">
       <table>
         <thead><tr><th scope="col">对比项目</th>{items.map(item=><th key={item.hotel.id} scope="col">
@@ -61,6 +62,6 @@ export default function CandidateComparison({items,onClear,onRemove,isTest,offli
         </tr>)}</tbody>
       </table>
     </div>
-    <p className="candidate-comparison-note">{offline?'所有候选均来自同一固定合成数据集；差额仅演示规则，不代表真实房价或可订价格。':'不同酒店的来源观察时间可能不同；价格可能变化，超过5分钟须重新查询才有更新证据。'}仅对完整有效的人民币参考价计算差额，不自动查房型、刷新、查路线或发送任何请求。</p>
+    {!showcase&&<p className="candidate-comparison-note">{offline?'所有候选均来自同一固定合成数据集；差额仅演示规则，不代表真实房价或可订价格。':'不同酒店的来源观察时间可能不同；价格可能变化，超过5分钟须重新查询才有更新证据。'}仅对完整有效的人民币参考价计算差额，不自动查房型、刷新、查路线或发送任何请求。</p>}
   </section>;
 }

@@ -11,7 +11,7 @@ const samples = (place:string):Hotel[] => catalog.map(([name,price],i)=>({
   id:i+1, name, address:place+' · '+['滨江路','花园路','文昌路'][i%3]+(i+1)*12+'号',
   image_url:null, hotel_stars:null, guest_score:null,
   reference_price_fen:price===null?null:price*100,currency:'CNY',
-  booking_url:null, unverified:['合成示例，不提供预订']
+  booking_url:null, unverified:[]
 }));
 export function distance(id:number) {return catalog[id-1][2]}
 export function lookup(request:string) {
@@ -33,7 +33,7 @@ export function page(request_id:string,context:SearchInput,source:Source,current
   const response:SearchResponse={request_id,context,queried_at:new Date().toISOString(),source,
     status:next?'partial':'complete',current_page,next_page:next?2:null,hotels,
     coverage:{returned_count:hotels.length,requested_limit:context.limit,limited:next},
-    data_mode:'test',warnings:['合成住宿与报价，仅用于演示。'],error:null};
+    data_mode:'test',warnings:[],error:null};
   searches.set(request_id,response);
   return response;
 }
@@ -68,7 +68,7 @@ export function rooms(request_id:string,hotel_id:number):QuotesResponse {
     const fits=guests<=(upgrade?4:2);
     const within=context.budget_fen===null||amount<=context.budget_fen;
     const room=upgrade?'庭院家庭房':'舒适大床房';
-    const reasons=[...(!fits?['每房人数超过示例容量']:[]),...(!within?['每晚价格超过预算']:[])];
+    const reasons=[...(!fits?['超过房型人数上限']:[]),...(!within?['每晚价格超过预算']:[])];
     return {
       id:room,room_name:room,amount_fen:amount,plan_name:upgrade?'含早套餐':'基础房价',currency:'CNY',
       price_basis:'supplier_average',source_inventory_observed:null,bed_type:upgrade?'双床':'大床',
@@ -83,7 +83,7 @@ export function rooms(request_id:string,hotel_id:number):QuotesResponse {
         }],
         budget:{budget_fen:context.budget_fen,compared_fen:amount,verdict:within?'pass':'fail',
           basis:context.budget_fen===null?'no_budget':'nightly_verified',
-          detail:context.budget_fen===null?'未设置预算':within?'示例价格在预算内':'超出预算'},
+          detail:context.budget_fen===null?'未设置预算':within?'在预算内':'超出预算'},
         fees:{nights,rooms:count,room_charge_fen:total,mandatory_fees_fen:0,deposit_fen:null,
           deposit_refundable:null,discount_fen:null,discount_applied_fen:0,total_known_fen:total,
           per_room_night_fen:amount,tax_basis:'unknown',unknown_items:['实际税费'],notes:['合成房价，按每房每晚计算'],

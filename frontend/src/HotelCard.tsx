@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {useEffect, useRef, useState} from 'react';
 import type {ComponentProps} from 'react';
 import {hotelQuotes} from './api';
@@ -78,7 +79,7 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
     ? `住客评分 ${score.value}/${score.scale} · ${score.source}` : null;
   const sourceLabel = offline ? DEMO_SOURCE_NAME : data?.source.name ?? sourceName;
   const booking = !offline && data?.source.id==='rollinggo' && data.booking_status==='matched' && data.occupancy_status!=='mismatch' ? safeBooking(data.booking_url) : null;
-  const entry = offline || import.meta.env.MODE==='showcase' || !data ? null : sourceEntry(data.source.id);
+  const entry = offline || showcase || !data ? null : sourceEntry(data.source.id);
   return <article className={'hotel-card'+(expanded?' is-expanded':'')}>
     <div className="hotel-main">
       <div className="hotel-photo">
@@ -94,7 +95,7 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
         <h3>{hotel.name}</h3><p className="address">{hotel.address || '详细地址待核实'}</p>
         <div className="hotel-bottom"><div><span className="price-caption">搜索参考价</span><div className="price">{referenceFen(hotel)!==null?<><small>¥</small>{money(hotel.reference_price_fen)}</>:<span className="unknown-price">人民币参考价待核实</span>}</div></div>
           <div className="hotel-actions"><button type="button" className="button outline compare-toggle" onClick={onCompareToggle} aria-pressed={compareSelected} disabled={compareDisabled} aria-label={(compareSelected?'移出对比：':'加入对比：')+hotel.name}>{compareSelected?'已加入对比':'加入对比'}</button><button type="button" className="button outline" onClick={toggle} aria-expanded={expanded}>{expanded?'收起房型':'查看房型'}<span aria-hidden="true">{expanded?'−':'↗'}</span></button></div></div>
-        <p className="query-time">{offline?'数据集读取于':'搜索于'} {timeText(queriedAt)} · {offline?'仅为模拟搜索参考价，非真实房价':'参考价并非最终付款金额，详情以供应商为准'}</p>
+        <p className="query-time">{showcase?`每房每晚 · ${context.rooms} 间房`: <>{offline?'数据集读取于':'搜索于'} {timeText(queriedAt)} · {offline?'仅为模拟搜索参考价，非真实房价':'参考价并非最终付款金额，详情以供应商为准'}</>}</p>
       </div>
     </div>
     <HotelTransport hotel={hotel} requestId={requestId} context={context} offline={offline} {...transport}/>
@@ -104,9 +105,10 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
       {loading && <div className="room-loading" role="status"><span className="spinner"/>正在查询这次入住条件的房型</div>}
       {error && <div className="state-message error-state" role="alert"><strong>这次未能取得报价</strong><p>{error}</p><button type="button" className="text-button" onClick={()=>void load()}>重新获取</button></div>}
       {data && <>
-        {offline ? <p className="test-banner">广州测试夹具 · 非实时查源 · 不可订</p> : data.data_mode==='test' && <p className="test-banner">测试数据 · 仅用于界面验证</p>}
+        {offline ? <p className="test-banner">广州测试夹具 · 非实时查源 · 不可订</p> : !showcase && data.data_mode==='test' && <p className="test-banner">测试数据 · 仅用于界面验证</p>}
         {data.status==='partial' && <p className="stale-note">部分报价未能核实或已达到展示上限，以下并非全部房型。</p>}
         {stale(data.queried_at) && <p className="stale-note">报价查询已超过5分钟，请刷新后核对。</p>}
+        {showcase ? <p className="occupancy-note">{data.context.check_in} — {data.context.check_out} · {data.context.rooms} 间房 · 每房 {data.context.adults} 成人{data.context.children_ages.length>0&&`、${data.context.children_ages.length} 儿童`}</p> : <>
         <div className="occupancy-note"><strong>本次请求：{data.context.check_in} — {data.context.check_out} · {data.context.rooms}间房 · 共{data.context.adults}成人{data.context.children_ages.length>0?'、儿童'+data.context.children_ages.join('/')+'岁':''}</strong><p>{data.occupancy_status==='matched'?'来源已回显人数与房间组合，但最终费用、独卫和库存仍未核实。':data.occupancy_status==='mismatch'?'来源回显的入住条件不一致；此报价不得视为满足本次人数与房数组合。':'请求已发送，但来源未完整回显人数与房间组合；不能据展示人数或价格断言两成人含费可订。'}</p></div>
         {data.booking_status==='mismatch' && <p className="handoff-warning" role="status">来源预订链接与本次入住条件不一致，已停用跳转。请在{sourceLabel}手动搜索住宿，并重新填写日期和入住人数。</p>}
         {data.booking_status==='unverified' && <p className="handoff-warning" role="status">来源预订链接未能核实完整入住条件，暂不提供跳转。请在{sourceLabel}手动核对。</p>}
@@ -114,10 +116,11 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
         <QuoteEvidence data={data}/>
         {data.decision && <DecisionPanel data={data.decision}/>}
         <p className="quote-warning">以下每一行是{offline?'合成演示报价方案，不是真实房型或可订房量':'供应商报价方案，不是可订房量'}；{data.context.budget_fen!==null?`即使某报价的展示均价不高于¥${money(data.context.budget_fen)}参考预算，也不能证明最终含费价达标。`:'未设置预算，也不能将展示均价当作最终含费价。'}独卫、实际库存及入住人数须另行核实。</p>
+        </>}
         {data.quotes.length===0 ? <div className="state-message"><strong>暂未返回房型报价</strong><p>可以稍后刷新，或调整入住条件。</p></div> :
           <div className="quote-list">{data.quotes.slice(0,visible).map((quote,index)=><RoomQuoteRow key={quote.id} quote={quote} context={data.context} index={index} sourceName={sourceLabel}/>)}</div>}
         {visible<data.quotes.length && <button type="button" className="more-button" onClick={()=>setVisible(count=>count+20)}>再显示20个报价（共{data.quotes.length}个）</button>}
-        {import.meta.env.MODE==='showcase' ? <div className="handoff"><p>合成房型仅供体验，不提供预订或供应商跳转。</p></div> : offline ? <div className="handoff"><p>广州测试夹具不提供预订跳转；当前合成报价仅用于 Agent 规则测试，可订层恒不通过。</p><span className="disabled-link">广州测试夹具 · 不提供真实预订入口</span></div> : <div className="handoff"><p>即使链接匹配，也不等于确认有房或锁价；请在{sourceLabel}逐项核实后自行决定是否预订。</p>{booking ? <a className="button primary" href={booking} target="_blank" rel="noopener noreferrer">前往{sourceLabel}核实条件 <span aria-hidden="true">↗</span></a> : <><span className="disabled-link">{data.booking_status==='unavailable'?'预订入口暂未取得':'入住条件未核实，跳转已停用'}</span>{entry && <a className="button outline" href={entry} target="_blank" rel="noopener noreferrer">打开{sourceLabel}首页自行核对 <span aria-hidden="true">↗</span></a>}</>}</div>}
+        {showcase ? null : offline ? <div className="handoff"><p>广州测试夹具不提供预订跳转；当前合成报价仅用于 Agent 规则测试，可订层恒不通过。</p><span className="disabled-link">广州测试夹具 · 不提供真实预订入口</span></div> : <div className="handoff"><p>即使链接匹配，也不等于确认有房或锁价；请在{sourceLabel}逐项核实后自行决定是否预订。</p>{booking ? <a className="button primary" href={booking} target="_blank" rel="noopener noreferrer">前往{sourceLabel}核实条件 <span aria-hidden="true">↗</span></a> : <><span className="disabled-link">{data.booking_status==='unavailable'?'预订入口暂未取得':'入住条件未核实，跳转已停用'}</span>{entry && <a className="button outline" href={entry} target="_blank" rel="noopener noreferrer">打开{sourceLabel}首页自行核对 <span aria-hidden="true">↗</span></a>}</>}</div>}
       </>}
     </section>}
   </article>;

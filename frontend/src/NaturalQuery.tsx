@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {useEffect,useRef,useState} from 'react';
 import {createConversation,getConversation,interpretConditions,cancelInterpretation} from './api';
 import {money} from './format';
@@ -18,7 +19,7 @@ export default function NaturalQuery({onApply,offline=false,resumeState=null}:{o
  const current=useRef<{cid:string;operation:string;sequence:number}|null>(null);
  function clearTimer(){if(timer.current!==null)window.clearTimeout(timer.current);timer.current=null;}
  useEffect(()=>()=>{epoch.current++;abort.current?.abort();clearTimer();const operation=current.current;
-  if(operation&&import.meta.env.MODE!=='showcase')void fetch('/api/conversations/'+operation.cid+'/cancel',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:operation.operation,client_sequence:operation.sequence})}).catch(()=>{});
+  if(operation&&!showcase)void fetch('/api/conversations/'+operation.cid+'/cancel',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:operation.operation,client_sequence:operation.sequence})}).catch(()=>{});
  },[]);
  useEffect(()=>{
   if(!resumeState)return;
@@ -117,12 +118,12 @@ export default function NaturalQuery({onApply,offline=false,resumeState=null}:{o
   <label htmlFor="natural-message">回复小助手（一次补充一点即可）</label>
   <textarea id="natural-message" rows={3} maxLength={2000} value={text} onChange={e=>setText(e.target.value)} placeholder={guidance.placeholder} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();void send();}}}/>
   {!text.trim()&&!busy&&!starting&&guidance.examples.length>0&&<div className="natural-suggestions"><span>可选回答 · 选中后再点击发送</span><div>{guidance.examples.map(example=><button key={example} type="button" onClick={()=>setText(example)}>{example}</button>)}</div></div>}
-  <div className="natural-models"><span>{offline?'本地演示 · 不会联网':'点击发送才使用 DeepSeek · 不会自动查价'}</span><span>Ctrl + Enter 发送</span></div>
+  <div className="natural-models"><span>{showcase?'本地整理 · 输入留在浏览器':offline?'本地演示 · 不会联网':'点击发送才使用 DeepSeek · 不会自动查价'}</span><span>Ctrl + Enter 发送</span></div>
   <div className="natural-actions"><button type="button" className="button primary" disabled={!text.trim()||starting} onClick={()=>void send()}>{busy?'用新回答替换':messages.length?'发送这条补充':'发送给小助手'}</button>{busy&&<button type="button" className="button outline" onClick={()=>void stop()}>停止理解</button>}</div>
   {busy&&<p className="natural-status" role="status"><span className="spinner"/>正在整理这条回答。可以停止，或发送新回答替换本次操作。</p>}
   {error&&<p className="natural-error" role="alert">{error}</p>}
   {state&&<>
-   {(offline||state.data_mode==='test')&&<p className="test-banner">{offline?'模拟条件草稿 · 本地规则解析 · 0 外部请求':'测试数据 · 仅用于界面验证'}</p>}
+   {!showcase&&(offline||state.data_mode==='test')&&<p className="test-banner">{offline?'模拟条件草稿 · 本地规则解析 · 0 外部请求':'测试数据 · 仅用于界面验证'}</p>}
    <div className="natural-draft"><div className="natural-draft-head"><strong>已整理的条件</strong><span>仅供核对 · 尚未查价</span></div><dl>
     <div><dt>目的地</dt><dd>{draft?.place??'待补充'}{draft?.place_type?' · '+draft.place_type:''}</dd></div>
     <div><dt>入住和退房</dt><dd>{draft?.check_in??'待补充'} → {draft?.check_out??'待补充'}</dd></div>
@@ -151,6 +152,6 @@ export default function NaturalQuery({onApply,offline=false,resumeState=null}:{o
    {state.query?<button type="button" className="button outline natural-apply" disabled={!usable} onClick={()=>{if(usable&&state.query)onApply({...state.query},{visits:[...visits],restaurantAnchor:null,stayAnchor:chosenStay?.name??null});}}>核对后填入查询表单</button>:<p className="natural-pending-note">还差几项基本信息。整理齐后，就能一键填入查询表单。</p>}
    <button type="button" className="text-button natural-reset" onClick={restart}>重新开始理解</button>
   </>}
-  <p className="natural-footnote">{offline?'这是不联网的演示；系统仅整理条件，不会自动查价或预订。':'你的输入会发送至 DeepSeek，用于整理住宿条件。请确认后再搜索酒店；不会自动预订或叫车。'} <a className="natural-direct-link" href="#query-panel">或者直接手填表单</a></p>
+  <p className="natural-footnote">{showcase?'确认条件后再填入表单。':offline?'这是不联网的演示；系统仅整理条件，不会自动查价或预订。':'你的输入会发送至 DeepSeek，用于整理住宿条件。请确认后再搜索酒店；不会自动预订或叫车。'} <a className="natural-direct-link" href="#query-panel">或者直接手填表单</a></p>
  </section>;
 }

@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {useEffect, useRef, useState} from 'react';
 import useCinematicMotion from './useCinematicMotion';
 import {health, searchHotels,loadTuniuPage,recallHotels,cancelRecall,continueRecall,parallelSearchHotels,cancelParallelSearch} from './api';
@@ -22,8 +23,6 @@ import WindowControls from './WindowControls';
 import DeveloperConsole from './DeveloperConsole';
 import type {ConfirmedDestination} from './HotelTransport';
 import type {CheckpointResume, ConversationState, Health, ParallelSearchResponse, SearchInput, SearchResponse, RecallResponse} from './types';
-
-const showcase = import.meta.env.MODE==='showcase';
 
 export default function App() {
   const [result,setResult] = useState<SearchResponse|null>(null);
@@ -190,8 +189,7 @@ export default function App() {
     <header className="site-header">
       <a className="brand" href={showcase?"./":"/"} aria-label="寻栖 首页"><span className="brand-mark" aria-hidden="true">栖</span><span>寻栖<small>住得舒心，走得从容</small></span></a>
       <div className="header-actions">
-        {showcase ? <button type="button" className="settings-trigger" onClick={()=>{location.hash='design'}} aria-label="演示设置与项目说明">合成演示 · 设置</button> :
-        <button className="settings-trigger" type="button" onClick={()=>setSettingsOpen(true)} aria-label="打开设置"><span className="settings-gear" aria-hidden="true">⚙</span><span>设置</span></button>}
+        <button className="settings-trigger" type="button" onClick={()=>{if(showcase) location.hash="design"; else setSettingsOpen(true)}} aria-label="打开设置"><span className="settings-gear" aria-hidden="true">⚙</span><span>设置</span></button>
         <WindowControls/>
       </div>
     </header>
@@ -248,8 +246,8 @@ export default function App() {
       </div>}
       {!result && !batch && !loading && !error && <div className="welcome-state" data-scroll-reveal><div className="welcome-symbol" aria-hidden="true"><span>⌂</span></div><h3>从这里开始，找到喜欢的酒店</h3><p>在上方填好目的地、入住日期和人数，点击“查询房价”，这里就会出现可供比较的住宿。</p><div className="welcome-points"><span>查看酒店</span><span>比较价格</span><span>了解返程</span></div></div>}
       {batch&&<div key={batch.operation_id}>
-        {showcase&&<p className="test-banner">酒店、价格和交通均为合成示例。<a href="#design">模拟来源超时</a></p>}
         <div className="condition-summary">
+          {showcase&&<small className="sample-note" title="酒店、房价和路线均为示例数据，非实时查询。">示例数据</small>}
           <strong>{batch.context.place}</strong>
           <span>{batch.context.check_in} — {batch.context.check_out}</span>
           <span>每房 {batch.context.adults} 成人{batch.context.children_ages.length>0?`、${batch.context.children_ages.length} 儿童`:''} · {batch.context.rooms} 间房</span>

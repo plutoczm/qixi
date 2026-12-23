@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {useEffect,useRef,useState,type ReactNode} from 'react';
 import {loadTuniuPage} from './api';
 import HotelResults from './HotelResults';
@@ -154,10 +155,10 @@ export default function ParallelHotelResults({batch,walks={},requireWalk=false,d
             if(observation.result.data_mode===search.data_mode)onTransport(key,observation);
           }}/> : null}
         {source.id==='tuniu'&&search?.next_page&&<button type="button" className="button outline"
-          onClick={()=>void nextPage(search)} disabled={paging}>{paging?'正在查询…':import.meta.env.MODE==='showcase'?'查看途牛下一页':'查看途牛下一页（消耗 API 请求）'}</button>}
+          onClick={()=>void nextPage(search)} disabled={paging}>{paging?'正在查询…':showcase?'查看途牛下一页':'查看途牛下一页（消耗 API 请求）'}</button>}
         {source.id==='tuniu'&&pageError&&<p role="alert">{pageError}</p>}
         {source.id==='flyai'&&count>0&&<>
-          <p>飞猪提供搜索线索，入住人数、间数、币种和报价口径待核实。</p>
+          <p>{showcase?'可展开酒店查看返程路线。':'飞猪提供搜索线索，入住人数、间数、币种和报价口径待核实。'}</p>
           <ul>{source.candidates.map((hotel,index)=><li key={index} className="parallel-hotel-target" id={parallelHotelAnchor(batch.operation_id,'flyai:'+index)} tabIndex={-1}>
             <strong>{hotel.name}</strong> · {hotel.address??'地址待核实'}
             {hotel.price_text&&<> · 来源展示 {hotel.price_text}</>}

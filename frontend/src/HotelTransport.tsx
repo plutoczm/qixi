@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import {useEffect,useRef,useState} from 'react';
 import TravelPanel from './TravelPanel';
@@ -78,7 +79,7 @@ export default function HotelTransport({hotel,requestId,context,offline=false,de
         <span className="travel-chevron" aria-hidden="true"/>
       </Collapsible.Trigger>
       {active&&(walk||drive||fareText)&&<div className="hotel-transport-summary" role="status">
-        <p>{active.result.data_mode==='test'?'模拟 · ':''}{active.result.restaurant_name} → 酒店{confirmed?' · 地点已人工核对':''}</p>
+        <p>{!showcase&&active.result.data_mode==='test'?'模拟 · ':''}{active.result.restaurant_name} → 酒店{confirmed?' · 地点已人工核对':''}</p>
         <dl className="hotel-transport-metrics">
           {map&&walk&&<div>
             <dt>步行</dt>

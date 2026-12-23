@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {money} from './format';
 import type {BudgetAssessmentWire, Qualification, RoomQuote, SearchInput} from './types';
 
@@ -191,6 +192,8 @@ function budgetShort(qualification:Qualification):string {
 export default function RoomQuoteRow({quote,context,index,sourceName='道旅'}:{quote:RoomQuote;context:SearchInput;index:number;sourceName?:string}) {
   const hasCnyReference=quote.amount_fen!==null && Number.isSafeInteger(quote.amount_fen) && quote.amount_fen>=0 && quote.currency==='CNY';
   const requestStatus=quote.on_request===true?'needs-request':quote.on_request===false?'not-marked':'unknown';
+  const delta=showcase&&context.budget_fen!==null&&hasCnyReference&&quote.amount_fen!==null
+    ? quote.amount_fen-context.budget_fen : null;
   const overBudget=context.budget_fen!==null && hasCnyReference && quote.amount_fen!==null && quote.amount_fen>context.budget_fen;
   // A bed place is priced per person. Showing that number under the usual
   // "房型参考价" caption would read as one room for ¥60, so the caption has to
@@ -206,29 +209,32 @@ export default function RoomQuoteRow({quote,context,index,sourceName='道旅'}:{
         quote.room_size_sqm ? quote.room_size_sqm+'㎡' : null,
       ].filter(Boolean).join(' · ') || '床型与房间设施待核实'}</p>
       <p className={'room-capacity-note'+(context.rooms===1 && context.children_ages.length===0 && quote.max_occupancy!==null && quote.max_occupancy<context.adults?' capacity-short':'')}>
-        {capacityNote(quote,context)}
+        {showcase?`每房最多 ${quote.max_occupancy} 人`:capacityNote(quote,context)}
       </p>
       <p className={'cancel-policy'+(quote.cancellation.can_cancel===false?' nonrefundable':'')}>
-        {quote.cancellation.can_cancel===false && <strong>不可退 · </strong>}{quote.cancellation.text}
+        {!showcase&&quote.cancellation.can_cancel===false && <strong>不可退 · </strong>}{quote.cancellation.text}
       </p>
-      <span className={'room-request-status '+requestStatus}>{requestNote(quote.on_request)}</span>
+      {!showcase&&<><span className={'room-request-status '+requestStatus}>{requestNote(quote.on_request)}</span>
       {quote.source_inventory_observed!==null && <p className="room-unverified">来源本次库存观察：{quote.source_inventory_observed}；未核实整住期、人数与最终可订资格，不代表已锁房。</p>}
       <p className={'room-unverified'+(quote.reference&&!quote.reference.ready?' reference-blocked':'')}>
         {referenceNote(quote)}
-      </p>
+      </p></>}
     </div>
     <div className="quote-price">
       <span>{hasCnyReference?'¥'+money(quote.amount_fen):'参考价待核实'}</span>
-      <small>{quote.reference&&!quote.reference.ready
+      <small>{showcase?'每房每晚':quote.reference&&!quote.reference.ready
         ?`${sourceName}报价 · 参考层未通过，不展示为参考价`
         :perPerson
           ?`${sourceName}床位单价 · 每人每晚 · 非最终总价`
           :`${sourceName}${quote.price_basis==='supplier_reference'?'房型参考价':'展示均价'} · 非最终总价`}</small>
-      <small className={'room-budget-note'+(overBudget?' over-budget':'')}>
+      {showcase ? (delta!==null&&<small className={'room-budget-note'+(overBudget?' over-budget':'')}>
+        {delta===0?'符合预算上限':(overBudget?'超出预算':'低于预算')+' ¥'+money(Math.abs(delta))}
+      </small>) : <small className={'room-budget-note'+(overBudget?' over-budget':'')}>
         {quote.qualification?budgetShort(quote.qualification):budgetNote(quote,context)}
-      </small>
+      </small>}
     </div>
-    {quote.qualification
+    {showcase ? (quote.qualification&&<p className="room-facts">{quote.qualification.reasons.join(' · ') ||
+      `${context.rooms} 间 × ${quote.qualification.fees.nights} 晚 · 房费合计 ¥${money(quote.qualification.fees.total_known_fen)}`}</p>) : quote.qualification
       ?<QualificationPanel qualification={quote.qualification}/>
       :<p className="tier-missing">本报价未评估资格与费用（服务端未返回结论），因此不显示合格或参考标记。</p>}
   </div>;

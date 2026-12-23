@@ -6,7 +6,7 @@ import {findHotel,distance,lookup} from './stays';
 const routes=new Map<string,TravelPlaceRequest>();
 const anchors=new Map<string,NearbyResolveRequest>();
 const stamp=()=>({status:'complete',data_mode:'test',queried_at:new Date().toISOString(),error:null} as const);
-const coverage_note='合成地点与路线，未访问地图服务。';
+const coverage_note='请确认出发点和酒店。';
 
 export function places(id:number,input:TravelPlaceRequest):TravelPlacesResponse {
   const {provider,city,request_id}=input;
@@ -17,7 +17,7 @@ export function places(id:number,input:TravelPlaceRequest):TravelPlacesResponse 
   return {...stamp(),provider,request_id,hotel_id:id,hotel_name:hotel.name,context_id,expires_in_seconds:120,
     hotels:[{...match,id:'hotel',name:hotel.name,address:hotel.address}],
     restaurants:[{...match,id:'origin',name:input.destination_keyword||input.restaurant_keyword,address:city+' · 示范路 8 号'}],
-    matching:{status:'matched',selected_id:'hotel',explanation:'示例酒店名称与地址一致',basis:'exact'},
+    matching:{status:'matched',selected_id:'hotel',explanation:'酒店名称与地址一致',basis:'exact'},
     coverage_note,warnings:[]};
 }
 
@@ -45,7 +45,7 @@ export function resolve(input:NearbyResolveRequest):NearbyResolveResponse {
   const context_id=crypto.randomUUID();
   anchors.set(context_id,input);
   return {...stamp(),context_id,provider,expires_in_seconds:120,coverage_note,
-    options:[{id:'anchor',name:keyword,city,address:city+' · 示范路 8 号',category:'演示地点'}]};
+    options:[{id:'anchor',name:keyword,city,address:city+' · 示范路 8 号',category:'目的地'}]};
 }
 
 export function nearby({anchor_id,context_id,request_id}:ParallelNearbyExploreRequest):ParallelNearbyExploreResponse {
@@ -58,7 +58,7 @@ export function nearby({anchor_id,context_id,request_id}:ParallelNearbyExploreRe
     rating_status:'unavailable',map_rating:null,review_count:null,stayed_count:null,guest_review:null
   } as const));
   return {...stamp(),provider:point.provider,context_id,anchor_id,coverage_note,hotels,
-    ranking_status:'not_comparable',ranking_reason:'示例仅提供距离与房价',
+    ranking_status:'not_comparable',ranking_reason:'可按距离或房价排序',
     recommendation_links:request_id?pool.map(h=>({hotel_id:h.id,request_id,hotel_option_id:String(h.id)})):[]};
 }
 

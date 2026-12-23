@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import type {BudgetCurrency,FxRates} from './budgetCurrency';
 import {BUDGET_CURRENCIES,formatCurrencyAmount,stayBudgetCeiling,toCnyBudgetFen} from './budgetCurrency';
 
@@ -71,7 +72,7 @@ export default function BudgetStudio({
      <span>参考汇率用于估算 · 预算上限，不是最终房价</span>
    </div>
    {fxOpen&&<div id="budget-conversion" className="budget-conversion" aria-live="polite">
-     {offline ? <p>本地演示不联网获取外币汇率；可直接使用人民币预算。</p>
+     {offline ? <p>{showcase?'在线版支持人民币预算。':'本地演示不联网获取外币汇率；可直接使用人民币预算。'}</p>
      : fxStatus==='loading' ? <p role="status">正在读取参考汇率…</p>
      : fxStatus==='error'||!rates ? <div className="budget-fx-unavailable">
        <p>汇率暂时不可用。人民币预算仍可正常使用，外币金额暂不用于查询。</p>

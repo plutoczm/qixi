@@ -26,6 +26,8 @@ for (const width of [1360,390]) {
   test('desktop UI and parallel results at '+width, async ({page,baseURL},info)=>{
     await page.setViewportSize({width,height:900});
     const errors=await open(page,baseURL!);
+    await expect(page.locator('.settings-trigger')).toHaveText('⚙设置');
+    await expect(page.locator('#root')).not.toContainText('合成演示');
     await expect(page.locator('.consumer-hero h1')).toHaveText('找酒店，也看返程');
     await expect(page.locator('.hero-scene img')).toBeVisible({visible:width>640});
     await page.evaluate(()=>document.fonts.ready);
@@ -35,11 +37,16 @@ for (const width of [1360,390]) {
     await page.locator('.search-button').click();
     const sources=page.locator('.parallel-source');
     await expect(sources).toHaveCount(3);
+    await expect(page.locator('.sample-note')).toHaveText('示例数据');
+    await expect(page.locator('.sample-note')).toBeVisible();
     await expect(page.locator('.parallel-source-statuses')).toContainText('查询完成');
     await page.locator('.results-heading').scrollIntoViewIfNeeded();
     await page.screenshot({path:info.outputPath('results.png')});
     await page.getByRole('button',{name:/查看房型/}).first().click();
     await expect(page.getByText('舒适大床房').first()).toBeVisible();
+    await expect(page.getByText('1 间 × 1 晚 · 房费合计 ¥368',{exact:true})).toBeVisible();
+    await page.locator('.room-panel').first().scrollIntoViewIfNeeded();
+    await page.screenshot({path:info.outputPath('rooms.png')});
     await page.getByRole('button',{name:'加入对比：云岸小筑'}).click();
     await page.getByRole('button',{name:'加入对比：南风公馆'}).click();
     await expect(page.locator('.compare-toggle[aria-pressed=true]')).toHaveCount(2);
@@ -51,6 +58,7 @@ for (const width of [1360,390]) {
     await page.getByLabel('确认具体目的地').first().selectOption('origin');
     await page.locator('.travel-compute').first().click();
     await expect(page.locator('.hotel-transport-summary').first()).toContainText('860 米');
+    await expect(page.locator('#root .test-banner')).toHaveCount(0);
     expect(errors).toEqual([]);
   });
 }
@@ -69,6 +77,9 @@ test('assistant, map, budget, timeout and external resume link',async({page,base
   await page.locator('.search-button').click();
   await expect(page.locator('.parallel-source-statuses')).toContainText('2 家候选');
   await expect(page.locator('.parallel-source').first()).not.toContainText('栖木花园酒店');
+  await page.getByRole('button',{name:/查看房型/}).first().click();
+  await expect(page.getByText('低于预算 ¥32',{exact:true})).toBeVisible();
+  await expect(page.getByText('超出预算 ¥26',{exact:true})).toBeVisible();
   await page.locator('#nearby-place').fill('广州塔');
   await page.locator('#nearby-city').fill('广州');
   await page.locator('.nearby-actions button').first().click();

@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {useEffect,useId,useRef,useState} from 'react';
 import {travelPlaces,travelRoute} from './api';
 import {PlanAssessmentCard} from './DecisionPanel';
@@ -104,7 +105,7 @@ export default function TravelPanel({hotel,requestId,context,offline=false,desti
   const originLabel=destinationMode?'目的地':'餐厅';
   const routeLabel=destinationMode?'查询路线':'查询交通与地铁';
   return <section className="travel-panel" aria-label={hotel.name+'的位置与返程'}>
-    <div className="travel-heading"><div><h4>位置与返程参考</h4><p>{offline?'读取固定模拟地点与路线，核对规则口径；不连接地图或打车接口。':'先确认对应地点，再核对实际路线或当前车费。'}</p></div><span className="source-label">{offline?'广州测试夹具':'按需查询'}</span></div>
+    <div className="travel-heading"><div><h4>位置与返程参考</h4><p>{showcase?'选择出发点和酒店，比较步行、驾车和车费。':offline?'读取固定模拟地点与路线，核对规则口径；不连接地图或打车接口。':'先确认对应地点，再核对实际路线或当前车费。'}</p></div><span className="source-label">{offline?'广州测试夹具':'按需查询'}</span></div>
     <div className="travel-tabs" role="group" aria-label="出行来源">
       {(Object.keys(names) as Provider[]).map(p=><button key={p} type="button" className={provider===p?'selected':''} onClick={()=>{if(p!==provider){clear();setProvider(p);}}} aria-pressed={provider===p}>{names[p]}</button>)}
     </div>
@@ -116,7 +117,7 @@ export default function TravelPanel({hotel,requestId,context,offline=false,desti
     <p className="travel-identity">对应住宿：{hotel.name}<span>{hotel.address||'原住宿地址尚未取得'}</span></p>
     {error&&<div className="travel-error" role="alert">{error}</div>}
     {places&&<>
-      {(offline||places.data_mode==='test')&&<p className="test-banner">{import.meta.env.MODE==='showcase'?'合成示例':'广州测试夹具'} · 非实时地图回显</p>}
+      {!showcase&&(offline||places.data_mode==='test')&&<p className="test-banner">广州测试夹具 · 非实时地图回显</p>}
       <div className={'match-notice '+(places.matching.status==='matched'?'matched':'uncertain')}><strong>{places.matching.status==='matched'?(places.matching.basis==='geocode'?'同店匹配通过（地理编码核对）':places.matching.basis==='address_core'?'同店匹配通过（地址主干一致）':'严格同店匹配通过'):places.matching.status==='ambiguous'?'同名地点存在歧义':'同店匹配尚未确认'}</strong><p>{places.matching.explanation}</p></div>
       <div className="place-selectors">
         <div><label htmlFor={labelId+'-hotel'}>住宿地图地点</label><select id={labelId+'-hotel'} value={hotelId} disabled={loading==='route'} onChange={e=>{setHotelId(e.target.value);setConfirmed(false);clearTravelResult();setError('');}}><option value="">请选择并核对住宿</option>{places.hotels.map(p=><option key={p.id} value={p.id}>{p.name}{p.address?' · '+p.address:''}</option>)}</select>
@@ -134,13 +135,13 @@ export default function TravelPanel({hotel,requestId,context,offline=false,desti
         <button type="button" className="button primary travel-compute" disabled={loading!==null||!hotelId||!restaurantId||(!exact&&!confirmed)||expired} onClick={()=>void compute()}>{loading==='route'?'正在核对…':result?'刷新当前参考':provider==='didi'?'查询当前车费':routeLabel}</button>}
     </>}
     {result&&<div className="travel-result">
-      {(offline||result.data_mode==='test')&&<p className="test-banner">{import.meta.env.MODE==='showcase'?'合成示例':'广州测试夹具'} · 非实时路线或估价</p>}
-      <div className="travel-result-top"><strong>{offline?'模拟地点与路线':names[result.provider]} · {(offline||result.data_mode==='test')?(result.provider==='didi'?'模拟当前车费参考':'模拟步行路线'):(result.provider==='didi'?'当前车费估价':'交通路线参考')}</strong><small>{offline?'数据集读取于':'查询于'} {timeText(result.queried_at)}</small></div>
+      {!showcase&&(offline||result.data_mode==='test')&&<p className="test-banner">广州测试夹具 · 非实时路线或估价</p>}
+      <div className="travel-result-top"><strong>{offline?'模拟地点与路线':names[result.provider]} · {showcase?(result.provider==='didi'?'车费参考':'返程路线'):(offline||result.data_mode==='test')?(result.provider==='didi'?'模拟当前车费参考':'模拟步行路线'):(result.provider==='didi'?'当前车费估价':'交通路线参考')}</strong><small>{offline?'数据集读取于':'查询于'} {timeText(result.queried_at)}</small></div>
       <p className="route-direction">{result.restaurant_name}<span aria-hidden="true"> → </span>{result.hotel_name}</p>
       <p className="identity-basis">{result.hotel_match_basis==='exact_fields'?'住宿按名称、地址、城市唯一匹配':'住宿对应关系已由你核对确认'}</p>
       {result.return_walk&&<div className="walk-reference"><span>{destinationMode?'目的地到住宿':'餐厅返回住宿'}（步行）</span><strong>{Math.ceil(result.return_walk.duration_seconds/60)}<small> 分钟</small></strong><p>{result.return_walk.distance_meters}米 · 来源预计{result.return_walk.duration_seconds}秒</p><small>按地图地点计算，实际入口及夜间通道未核实</small></div>}
       {result.return_drive&&<div className="walk-reference drive-reference"><span>{destinationMode?'目的地到住宿':'餐厅返回住宿'}（驾车参考）</span><strong>{Math.ceil(result.return_drive.duration_seconds/60)}<small> 分钟</small></strong><p>{result.return_drive.distance_meters}米 · 来源预计{result.return_drive.duration_seconds}秒</p><small>不含司机接驾/候车，不保证未来路况</small></div>}
-      {result.provider!=='didi'&&<p className="transport-status">{result.transport_status==='pass_walk_or_drive'?'交通子指标：步行≤1500米或驾车≤900秒，满足其中一项（不含接驾等待与未来路况）。':result.transport_status==='rejected_both_modes_over_limit'?'交通子指标：步行距离与驾车预计均超过时限，不满足。':'交通子指标：步行或驾车证据不完整，暂不能判断是否满足。'}</p>}
+      {!showcase&&result.provider!=='didi'&&<p className="transport-status">{result.transport_status==='pass_walk_or_drive'?'交通子指标：步行≤1500米或驾车≤900秒，满足其中一项（不含接驾等待与未来路况）。':result.transport_status==='rejected_both_modes_over_limit'?'交通子指标：步行距离与驾车预计均超过时限，不满足。':'交通子指标：步行或驾车证据不完整，暂不能判断是否满足。'}</p>}
       {result.subway&&<div className="subway-reference"><strong>住宿到地铁</strong><span>{result.subway.name} · {result.subway.precision==='named_entrance_poi'?'地图标注入口':'站点，入口未核实'}</span><p>步行预计{Math.ceil(result.subway.walk.duration_seconds/60)}分钟 · {result.subway.walk.distance_meters}米</p></div>}
       {result.fares.length>0&&<div className="fare-grid">{result.fares.map((fare,index)=><div className={fare.name==='快车'?'fare-item ordinary':'fare-item'} key={index}><strong>{fare.name}</strong><span>{fare.upper_fen===null?'金额待核实':fare.lower_fen!==fare.upper_fen?'¥'+money(fare.lower_fen)+'—'+money(fare.upper_fen):'¥'+money(fare.upper_fen)}</span><small>当前预估 · 容量及优惠适用待核实</small></div>)}</div>}
       {oldFare&&<p className="stale-note">车费查询已超过2分钟，请重新检索地点并刷新；来源未提供明确报价有效期。</p>}
@@ -148,6 +149,6 @@ export default function TravelPanel({hotel,requestId,context,offline=false,desti
       <div className="travel-warnings">{result.warnings.map(warning=><p key={warning}>{warning}</p>)}</div>
       {result.return_trip&&<div className="route-decision"><h5>返程判定（仅使用本次路线响应内的证据）</h5><PlanAssessmentCard data={result.return_trip}/></div>}
     </div>}
-    <p className="travel-scope-note">位置与车费只作补充参考。住宿费用、夜间可达和载客条件仍需核实；综合成本只在本次响应证据范围内给出已知费用小计，不跨响应拼接，也不代表可订。</p>
+    {!showcase&&<p className="travel-scope-note">位置与车费只作补充参考。住宿费用、夜间可达和载客条件仍需核实；综合成本只在本次响应证据范围内给出已知费用小计，不跨响应拼接，也不代表可订。</p>}
   </section>;
 }

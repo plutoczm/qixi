@@ -46,7 +46,7 @@ export function interpret(input:InterpretRequest):ConversationState {
     (adults!==null&&(adults<1||adults>8))||(children_ages?.length??0)>4||!!children_ages?.some(age=>age>17);
   session={...session,draft,operation_id:input.operation_id,status:'succeeded',revision:session.revision+1,
     generation:session.generation+1,client_sequence:input.client_sequence,missing:invalid?['合法的日期和入住条件']:[],
-    warnings:['仅按本地示例规则整理，复杂需求请直接在表单核对。'],
+    warnings:[],
     query:!invalid&&place&&check_in&&check_out&&rooms&&adults&&children_ages?{
       place,place_type:draft.place_type as '城市'|'地铁站'|'详细地址',check_in,check_out,adults,rooms,
       children_ages,budget_fen,poi_name:null,country_region:'中国大陆',waypoints:[],accepts_dormitory:false,limit:20

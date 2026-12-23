@@ -1,3 +1,4 @@
+import {showcase} from './showcase';
 import {useEffect, useState} from 'react';
 import type {FormEvent} from 'react';
 import {addDays, chinaDate} from './format';
@@ -11,7 +12,7 @@ import type {BudgetCurrency,FxRates} from './budgetCurrency';
 export type RecallOptions = Omit<import('./types').RecallInput,'operation_id'|'query'>;
 type Props = {loading:boolean;preset?:SearchInput;trip?:TripHandoff|null;sourceName?:string;offline?:boolean;onSubmit:(input:SearchInput)=>Promise<void>;onRecall?:(input:SearchInput,options:RecallOptions)=>Promise<void>};
 export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,sourceName='道旅',offline=false}:Props) {
-  const demoCurrency=offline||import.meta.env.MODE==='showcase';
+  const demoCurrency=offline||showcase;
   const [place,setPlace] = useState('');
   const [placeType,setPlaceType] = useState<PlaceType>('城市');
   // A mainland-only product has no mutable country selector.
@@ -243,6 +244,6 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
       <p>仅暂存在当前标签页，刷新可恢复；不会自动查价或上传。</p>
     </div>
     {error&&<p className="inline-error" role="alert">{error}</p>}
-    <p className="form-source">{demoCurrency?'演示价格不代表实时房价':'价格来自'+sourceName+'，搜索价仅供参考；房型和最终费用以实际核实结果为准。'}</p>
+    <p className="form-source">{showcase?'填写目的地即可查找住宿，展开酒店卡片可比较房型和返程路线。':offline?'演示价格不代表实时房价':'价格来自'+sourceName+'，搜索价仅供参考；房型和最终费用以实际核实结果为准。'}</p>
   </form>;
 }

@@ -1,4 +1,4 @@
-.test-banner a[href="#design"] {text-decoration:underline;white-space:nowrap}
+.condition-summary .sample-note {color:#79502e;font-size:12px;white-space:nowrap}
 #guide {
   color:#182430; width:min(760px,94vw); max-height:88dvh; margin:auto; padding:0;
   background:#fffefc; border:1px solid #e7e1d7; border-radius:20px; overflow:hidden;
