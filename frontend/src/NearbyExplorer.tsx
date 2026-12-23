@@ -226,10 +226,10 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
       </div>
       <div className="nearby-actions">
         <button className="nearby-primary" type="button" onClick={()=>void resolve()} disabled={!!busy||!!nearby}>
-          {busy==='resolve'?'正在识别地点…':'1 · 搜索具体地点（1 次地图请求）'}
+          {busy==='resolve'?'正在识别地点…':import.meta.env.MODE==='showcase'?'1 · 搜索具体地点（演示）':'1 · 搜索具体地点（1 次地图请求）'}
         </button>
         {(resolved||nearby)&&<button className="nearby-reset" type="button" disabled={!!busy} onClick={reset}>重新选地点</button>}
-        <small>仅使用已接入的中国大陆地图来源；不自动查询、不自动选中地点，也不自动关联房价。</small>
+        <small>{import.meta.env.MODE==='showcase'?'仅演示地点确认与路线核对，不向地图服务发送请求。':'仅使用已接入的中国大陆地图来源；不自动查询、不自动选中地点，也不自动关联房价。'}</small>
       </div>
       {error&&<p className="nearby-error" role="alert">{error}</p>}
       {resolved&&<div className="nearby-choices">
@@ -256,7 +256,7 @@ export default function NearbyExplorer({requestId,context,hotels,offline,paralle
         </div>}
         {sourceSearch&&<p role="status">已取得目的地住宿参考 {sourceSearch.hotels.length} 家；尚未核实与地图同店，继续核对下方地图。</p>}
         {!nearby&&<button className="nearby-primary" type="button" disabled={!selected||!!busy} onClick={()=>void findNearby()}>
-          {busy==='nearby'?'正在找附近酒店…':'3 · 查找此地点附近的酒店（1 次地图请求）'}
+          {busy==='nearby'?'正在找附近酒店…':import.meta.env.MODE==='showcase'?'3 · 查找此地点附近的酒店（演示）':'3 · 查找此地点附近的酒店（1 次地图请求）'}
         </button>}
       </div>}
       {batch&&<ParallelHotelResults key={batch.operation_id} batch={batch} requireWalk walks={recommendationWalks} destination={destination}/>}

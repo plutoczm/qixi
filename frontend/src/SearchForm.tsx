@@ -11,6 +11,7 @@ import type {BudgetCurrency,FxRates} from './budgetCurrency';
 export type RecallOptions = Omit<import('./types').RecallInput,'operation_id'|'query'>;
 type Props = {loading:boolean;preset?:SearchInput;trip?:TripHandoff|null;sourceName?:string;offline?:boolean;onSubmit:(input:SearchInput)=>Promise<void>;onRecall?:(input:SearchInput,options:RecallOptions)=>Promise<void>};
 export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,sourceName='道旅',offline=false}:Props) {
+  const demoCurrency=offline||import.meta.env.MODE==='showcase';
   const [place,setPlace] = useState('');
   const [placeType,setPlaceType] = useState<PlaceType>('城市');
   // A mainland-only product has no mutable country selector.
@@ -40,7 +41,7 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
   // foreign currency. No supplier call, conversion amount or travel details
   // are ever sent to the FX provider.
   useEffect(()=>{
-    if(!fxOpen||offline||fxRates)return;
+    if(!fxOpen||demoCurrency||fxRates)return;
     let active=true;
     const controller=new AbortController();
     const timeout=window.setTimeout(()=>controller.abort(),7000);
@@ -55,7 +56,7 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
       if(active)setFxStatus('error');
     }).finally(()=>window.clearTimeout(timeout));
     return ()=>{active=false;controller.abort();window.clearTimeout(timeout);};
-  },[fxOpen,offline,fxRates,fxAttempt]);
+  },[fxOpen,demoCurrency,fxRates,fxAttempt]);
 
   function chooseBudgetCurrency(next:BudgetCurrency) {
     if(next===budgetCurrency)return;
@@ -174,11 +175,11 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
     </div>
     {ages.length>0&&<div className="age-fields">{ages.map((age,index)=><div key={index}><label htmlFor={'age-'+index}>儿童{index+1}年龄</label><input id={'age-'+index} type="number" min="0" max="17" required value={age} onChange={e=>setAges(old=>old.map((item,i)=>i===index?e.target.value:item))}/></div>)}</div>}
     <BudgetStudio value={budget} currency={budgetCurrency} rates={fxRates}
-      fxOpen={fxOpen} fxStatus={fxStatus} rooms={rooms} nights={visibleNights} offline={offline}
+      fxOpen={fxOpen} fxStatus={fxStatus} rooms={rooms} nights={visibleNights} offline={demoCurrency}
       onValueChange={next=>{setBudget(next);setError('');}}
       onCurrencyChange={chooseBudgetCurrency}
       onToggleFx={()=>{
-        if(!fxOpen&&!fxRates&&!offline)setFxStatus('loading');
+        if(!fxOpen&&!fxRates&&!demoCurrency)setFxStatus('loading');
         setFxOpen(current=>!current);
       }}
       onRetryFx={()=>{setFxStatus('loading');setFxAttempt(count=>count+1);}}/>
@@ -242,6 +243,6 @@ export default function SearchForm({loading,preset,trip=null,onSubmit,onRecall,s
       <p>仅暂存在当前标签页，刷新可恢复；不会自动查价或上传。</p>
     </div>
     {error&&<p className="inline-error" role="alert">{error}</p>}
-    <p className="form-source">{offline?'演示价格不代表实时房价':'价格来自'+sourceName+'，搜索价仅供参考；房型和最终费用以实际核实结果为准。'}</p>
+    <p className="form-source">{demoCurrency?'演示价格不代表实时房价':'价格来自'+sourceName+'，搜索价仅供参考；房型和最终费用以实际核实结果为准。'}</p>
   </form>;
 }

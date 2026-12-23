@@ -116,7 +116,7 @@ export default function TravelPanel({hotel,requestId,context,offline=false,desti
     <p className="travel-identity">对应住宿：{hotel.name}<span>{hotel.address||'原住宿地址尚未取得'}</span></p>
     {error&&<div className="travel-error" role="alert">{error}</div>}
     {places&&<>
-      {(offline||places.data_mode==='test')&&<p className="test-banner">广州测试夹具 · 非实时地图回显</p>}
+      {(offline||places.data_mode==='test')&&<p className="test-banner">{import.meta.env.MODE==='showcase'?'合成示例':'广州测试夹具'} · 非实时地图回显</p>}
       <div className={'match-notice '+(places.matching.status==='matched'?'matched':'uncertain')}><strong>{places.matching.status==='matched'?(places.matching.basis==='geocode'?'同店匹配通过（地理编码核对）':places.matching.basis==='address_core'?'同店匹配通过（地址主干一致）':'严格同店匹配通过'):places.matching.status==='ambiguous'?'同名地点存在歧义':'同店匹配尚未确认'}</strong><p>{places.matching.explanation}</p></div>
       <div className="place-selectors">
         <div><label htmlFor={labelId+'-hotel'}>住宿地图地点</label><select id={labelId+'-hotel'} value={hotelId} disabled={loading==='route'} onChange={e=>{setHotelId(e.target.value);setConfirmed(false);clearTravelResult();setError('');}}><option value="">请选择并核对住宿</option>{places.hotels.map(p=><option key={p.id} value={p.id}>{p.name}{p.address?' · '+p.address:''}</option>)}</select>
@@ -134,7 +134,7 @@ export default function TravelPanel({hotel,requestId,context,offline=false,desti
         <button type="button" className="button primary travel-compute" disabled={loading!==null||!hotelId||!restaurantId||(!exact&&!confirmed)||expired} onClick={()=>void compute()}>{loading==='route'?'正在核对…':result?'刷新当前参考':provider==='didi'?'查询当前车费':routeLabel}</button>}
     </>}
     {result&&<div className="travel-result">
-      {(offline||result.data_mode==='test')&&<p className="test-banner">广州测试夹具 · 非实时路线或估价</p>}
+      {(offline||result.data_mode==='test')&&<p className="test-banner">{import.meta.env.MODE==='showcase'?'合成示例':'广州测试夹具'} · 非实时路线或估价</p>}
       <div className="travel-result-top"><strong>{offline?'模拟地点与路线':names[result.provider]} · {(offline||result.data_mode==='test')?(result.provider==='didi'?'模拟当前车费参考':'模拟步行路线'):(result.provider==='didi'?'当前车费估价':'交通路线参考')}</strong><small>{offline?'数据集读取于':'查询于'} {timeText(result.queried_at)}</small></div>
       <p className="route-direction">{result.restaurant_name}<span aria-hidden="true"> → </span>{result.hotel_name}</p>
       <p className="identity-basis">{result.hotel_match_basis==='exact_fields'?'住宿按名称、地址、城市唯一匹配':'住宿对应关系已由你核对确认'}</p>

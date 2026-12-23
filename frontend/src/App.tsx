@@ -23,6 +23,8 @@ import DeveloperConsole from './DeveloperConsole';
 import type {ConfirmedDestination} from './HotelTransport';
 import type {CheckpointResume, ConversationState, Health, ParallelSearchResponse, SearchInput, SearchResponse, RecallResponse} from './types';
 
+const showcase = import.meta.env.MODE==='showcase';
+
 export default function App() {
   const [result,setResult] = useState<SearchResponse|null>(null);
   const [batch,setBatch]=useState<ParallelSearchResponse|null>(null);
@@ -186,9 +188,10 @@ export default function App() {
   useCinematicMotion(shell,batch?.operation_id??result?.request_id);
   return <div className="app-root">
     <header className="site-header">
-      <a className="brand" href="/" aria-label="寻栖 首页"><span className="brand-mark" aria-hidden="true">栖</span><span>寻栖<small>住得舒心，走得从容</small></span></a>
+      <a className="brand" href={showcase?"./":"/"} aria-label="寻栖 首页"><span className="brand-mark" aria-hidden="true">栖</span><span>寻栖<small>住得舒心，走得从容</small></span></a>
       <div className="header-actions">
-        <button className="settings-trigger" type="button" onClick={()=>setSettingsOpen(true)} aria-label="打开设置"><span className="settings-gear" aria-hidden="true">⚙</span><span>设置</span></button>
+        {showcase ? <button type="button" className="settings-trigger" onClick={()=>{location.hash='design'}} aria-label="演示设置与项目说明">合成演示 · 设置</button> :
+        <button className="settings-trigger" type="button" onClick={()=>setSettingsOpen(true)} aria-label="打开设置"><span className="settings-gear" aria-hidden="true">⚙</span><span>设置</span></button>}
         <WindowControls/>
       </div>
     </header>
@@ -212,10 +215,10 @@ export default function App() {
     </section>
     <main className="consumer-main">
       <section className="booking-zone" id="query-panel" aria-label="查找酒店">
-        <SearchForm loading={loading} preset={preset} trip={trip} sourceName={parallelEnabled?'道旅、途牛、飞猪':providerName} offline={offline} onSubmit={search} onRecall={!offline&&providerName==='道旅'?search:undefined}/>
+        <SearchForm loading={loading} preset={preset} trip={trip} sourceName={parallelEnabled?'道旅、途牛、飞猪':providerName} offline={offline} onSubmit={search} onRecall={!showcase&&!offline&&providerName==='道旅'?search:undefined}/>
         <details className="assistant-drawer" id="assistant-panel">
           <summary><span className="assistant-spark" aria-hidden="true">✧</span><span><strong>AI 帮我整理入住需求</strong><small>不用一次说全，跟着提示一步步补充入住条件</small></span><span className="assistant-arrow" aria-hidden="true">展开 ↓</span></summary>
-          <NaturalQuery onApply={applyNatural} offline={offline} resumeState={resumeConversation}/>
+          <NaturalQuery onApply={applyNatural} offline={offline||showcase} resumeState={resumeConversation}/>
         </details>
         {!offline&&!parallelEnabled&&configured===false&&<p className="config-warning" role="status">酒店搜索服务暂时不可用，请稍后再试。</p>}
       </section>
@@ -245,6 +248,7 @@ export default function App() {
       </div>}
       {!result && !batch && !loading && !error && <div className="welcome-state" data-scroll-reveal><div className="welcome-symbol" aria-hidden="true"><span>⌂</span></div><h3>从这里开始，找到喜欢的酒店</h3><p>在上方填好目的地、入住日期和人数，点击“查询房价”，这里就会出现可供比较的住宿。</p><div className="welcome-points"><span>查看酒店</span><span>比较价格</span><span>了解返程</span></div></div>}
       {batch&&<div key={batch.operation_id}>
+        {showcase&&<p className="test-banner">酒店、价格和交通均为合成示例。<a href="#design">模拟来源超时</a></p>}
         <div className="condition-summary">
           <strong>{batch.context.place}</strong>
           <span>{batch.context.check_in} — {batch.context.check_out}</span>
@@ -282,7 +286,7 @@ export default function App() {
       <details className="footer-disclosure"><summary>价格与预订说明</summary><p>平台展示价格会随日期与房型变化。查询结果用于比较参考，实际房量、取消政策和最终费用以供应商核实结果为准。寻栖不代为下单。</p></details>
     </footer>
     </div>
-    <SettingsPanel open={settingsOpen} onClose={()=>setSettingsOpen(false)} onOpenConsole={()=>{setSettingsOpen(false);setDevConsoleOpen(true);}}/>
-    <DeveloperConsole open={devConsoleOpen} onClose={()=>setDevConsoleOpen(false)}/>
+    {!showcase&&<><SettingsPanel open={settingsOpen} onClose={()=>setSettingsOpen(false)} onOpenConsole={()=>{setSettingsOpen(false);setDevConsoleOpen(true);}}/>
+    <DeveloperConsole open={devConsoleOpen} onClose={()=>setDevConsoleOpen(false)}/></>}
   </div>;
 }

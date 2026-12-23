@@ -18,7 +18,7 @@ export default function NaturalQuery({onApply,offline=false,resumeState=null}:{o
  const current=useRef<{cid:string;operation:string;sequence:number}|null>(null);
  function clearTimer(){if(timer.current!==null)window.clearTimeout(timer.current);timer.current=null;}
  useEffect(()=>()=>{epoch.current++;abort.current?.abort();clearTimer();const operation=current.current;
-  if(operation)void fetch('/api/conversations/'+operation.cid+'/cancel',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:operation.operation,client_sequence:operation.sequence})}).catch(()=>{});
+  if(operation&&import.meta.env.MODE!=='showcase')void fetch('/api/conversations/'+operation.cid+'/cancel',{method:'POST',keepalive:true,headers:{'Content-Type':'application/json'},body:JSON.stringify({operation_id:operation.operation,client_sequence:operation.sequence})}).catch(()=>{});
  },[]);
  useEffect(()=>{
   if(!resumeState)return;

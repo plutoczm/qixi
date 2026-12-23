@@ -1,6 +1,10 @@
 import type {Health, QuotesResponse, SearchInput, SearchResponse, SearchPageRequest, TravelPlaceRequest, TravelPlacesResponse, TravelRouteRequest, TravelRouteResponse,ConversationState,InterpretRequest,CancelInterpretRequest} from './types';
 
 async function request<T>(url: string, body?: unknown, signal?: AbortSignal, method: 'POST' | 'PUT' = 'POST'): Promise<T> {
+  if (import.meta.env.MODE==='showcase') {
+    const {simulate} = await import('../showcase/simulator');
+    return await simulate(url,body,signal) as T;
+  }
   let response: Response;
   try {
     response = await fetch(url, body === undefined ? {signal} : {

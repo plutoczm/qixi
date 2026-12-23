@@ -154,7 +154,7 @@ export default function ParallelHotelResults({batch,walks={},requireWalk=false,d
             if(observation.result.data_mode===search.data_mode)onTransport(key,observation);
           }}/> : null}
         {source.id==='tuniu'&&search?.next_page&&<button type="button" className="button outline"
-          onClick={()=>void nextPage(search)} disabled={paging}>{paging?'正在查询…':'查看途牛下一页（消耗 API 请求）'}</button>}
+          onClick={()=>void nextPage(search)} disabled={paging}>{paging?'正在查询…':import.meta.env.MODE==='showcase'?'查看途牛下一页':'查看途牛下一页（消耗 API 请求）'}</button>}
         {source.id==='tuniu'&&pageError&&<p role="alert">{pageError}</p>}
         {source.id==='flyai'&&count>0&&<>
           <p>飞猪提供搜索线索，入住人数、间数、币种和报价口径待核实。</p>

@@ -78,7 +78,7 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
     ? `住客评分 ${score.value}/${score.scale} · ${score.source}` : null;
   const sourceLabel = offline ? DEMO_SOURCE_NAME : data?.source.name ?? sourceName;
   const booking = !offline && data?.source.id==='rollinggo' && data.booking_status==='matched' && data.occupancy_status!=='mismatch' ? safeBooking(data.booking_url) : null;
-  const entry = offline || !data ? null : sourceEntry(data.source.id);
+  const entry = offline || import.meta.env.MODE==='showcase' || !data ? null : sourceEntry(data.source.id);
   return <article className={'hotel-card'+(expanded?' is-expanded':'')}>
     <div className="hotel-main">
       <div className="hotel-photo">
@@ -117,7 +117,7 @@ export default function HotelCard({hotel,requestId,queriedAt,context,sourceName=
         {data.quotes.length===0 ? <div className="state-message"><strong>暂未返回房型报价</strong><p>可以稍后刷新，或调整入住条件。</p></div> :
           <div className="quote-list">{data.quotes.slice(0,visible).map((quote,index)=><RoomQuoteRow key={quote.id} quote={quote} context={data.context} index={index} sourceName={sourceLabel}/>)}</div>}
         {visible<data.quotes.length && <button type="button" className="more-button" onClick={()=>setVisible(count=>count+20)}>再显示20个报价（共{data.quotes.length}个）</button>}
-        {offline ? <div className="handoff"><p>广州测试夹具不提供预订跳转；当前合成报价仅用于 Agent 规则测试，可订层恒不通过。</p><span className="disabled-link">广州测试夹具 · 不提供真实预订入口</span></div> : <div className="handoff"><p>即使链接匹配，也不等于确认有房或锁价；请在{sourceLabel}逐项核实后自行决定是否预订。</p>{booking ? <a className="button primary" href={booking} target="_blank" rel="noopener noreferrer">前往{sourceLabel}核实条件 <span aria-hidden="true">↗</span></a> : <><span className="disabled-link">{data.booking_status==='unavailable'?'预订入口暂未取得':'入住条件未核实，跳转已停用'}</span>{entry && <a className="button outline" href={entry} target="_blank" rel="noopener noreferrer">打开{sourceLabel}首页自行核对 <span aria-hidden="true">↗</span></a>}</>}</div>}
+        {import.meta.env.MODE==='showcase' ? <div className="handoff"><p>合成房型仅供体验，不提供预订或供应商跳转。</p></div> : offline ? <div className="handoff"><p>广州测试夹具不提供预订跳转；当前合成报价仅用于 Agent 规则测试，可订层恒不通过。</p><span className="disabled-link">广州测试夹具 · 不提供真实预订入口</span></div> : <div className="handoff"><p>即使链接匹配，也不等于确认有房或锁价；请在{sourceLabel}逐项核实后自行决定是否预订。</p>{booking ? <a className="button primary" href={booking} target="_blank" rel="noopener noreferrer">前往{sourceLabel}核实条件 <span aria-hidden="true">↗</span></a> : <><span className="disabled-link">{data.booking_status==='unavailable'?'预订入口暂未取得':'入住条件未核实，跳转已停用'}</span>{entry && <a className="button outline" href={entry} target="_blank" rel="noopener noreferrer">打开{sourceLabel}首页自行核对 <span aria-hidden="true">↗</span></a>}</>}</div>}
       </>}
     </section>}
   </article>;

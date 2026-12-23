@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "build:showcase": "vite build showcase --base ./",
+    "build:showcase": "tsc --noEmit && vite build showcase --config showcase/vite.config.ts --mode showcase --base ./",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
     "test:e2e": "playwright test",
